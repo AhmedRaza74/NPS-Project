@@ -1,0 +1,7 @@
+trial,policy,request_to_verified_state_ms
+1,block,112.773
+1,allow,104.968
+2,block,86.55
+2,allow,120.234
+3,block,150.811
+3,allow,246.065

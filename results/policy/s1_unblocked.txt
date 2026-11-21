@@ -1,0 +1,6 @@
+OFPST_FLOW reply (OF1.3) (xid=0x2):
+ cookie=0x0, duration=9028.348s, table=0, n_packets=21, n_bytes=1722, priority=10,in_port=5,dl_src=00:00:00:00:00:08,dl_dst=00:00:00:00:00:01 actions=output:1
+ cookie=0x0, duration=9028.333s, table=0, n_packets=20, n_bytes=1624, priority=10,in_port=1,dl_src=00:00:00:00:00:01,dl_dst=00:00:00:00:00:08 actions=output:5
+ cookie=0x0, duration=8868.567s, table=0, n_packets=4, n_bytes=336, priority=10,in_port=5,dl_src=00:00:00:00:00:09,dl_dst=00:00:00:00:00:01 actions=output:1
+ cookie=0x0, duration=8868.563s, table=0, n_packets=3, n_bytes=238, priority=10,in_port=1,dl_src=00:00:00:00:00:01,dl_dst=00:00:00:00:00:09 actions=output:5
+ cookie=0x0, duration=9037.073s, table=0, n_packets=8, n_bytes=448, priority=0 actions=CONTROLLER:65535

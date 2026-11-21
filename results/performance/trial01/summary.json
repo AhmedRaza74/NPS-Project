@@ -1,0 +1,7 @@
+{
+  "first_ping_rtt_ms": 45.9,
+  "subsequent_mean_rtt_ms": 0.1997,
+  "received_replies": 11,
+  "packet_in_delta": 7,
+  "flow_mod_sent_delta": 4
+}
