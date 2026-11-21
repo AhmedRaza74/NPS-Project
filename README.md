@@ -1,6 +1,6 @@
 # NPS-Project
 
-SDN project for **CY4049 (Network Protocols & Standards)**: a Ryu OpenFlow 1.3 reactive controller running on a Mininet topology of 12 hosts and 3 switches.
+SDN project for **(Network Protocols & Standards)**: a Ryu OpenFlow 1.3 reactive controller running on a Mininet topology of 12 hosts and 3 switches.
 
 ## Features
 - **Reactive forwarding:** learns MAC addresses from Packet-In messages and installs flows on demand
