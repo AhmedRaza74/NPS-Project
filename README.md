@@ -35,5 +35,5 @@ SDN project for **(Network Protocols & Standards)**: a Ryu OpenFlow 1.3 reactive
 Python 3, Ryu, Mininet, Open vSwitch (`ovs-ofctl`)
 
 ## Authors
-- Ahmed Raza (reactive controller)
-- Proactive flow installation: *to be added by teammate*
+- Ahmed Raza (Reactive controller)
+- Arslan Mir (Proactive controller)
