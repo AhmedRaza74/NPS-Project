@@ -16,6 +16,7 @@ from ryu.lib import hub
 
 class ReactiveController(app_manager.RyuApp):
     OFP_VERSIONS = [ofproto_v1_3.OFP_VERSION]
+    LOG_FILENAME = 'reactive_logs.csv'
 
     def __init__(self, *args, **kwargs):
         super(ReactiveController, self).__init__(*args, **kwargs)
@@ -23,7 +24,7 @@ class ReactiveController(app_manager.RyuApp):
         self.packet_in_count = 0
         self.flow_mod_count = 0
 
-        log_path = Path(__file__).resolve().parent / 'reactive_logs.csv'
+        log_path = Path(__file__).resolve().parent / self.LOG_FILENAME
         self.log_file = log_path.open('w', newline='', buffering=1)
         self.csv_log = csv.writer(self.log_file)
         self.csv_log.writerow([

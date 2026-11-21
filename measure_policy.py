@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Measure policy request to verified flow-table state."""
 
+import argparse
 import csv
 import shutil
 import statistics
@@ -10,9 +11,6 @@ from datetime import datetime
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
-OUT = BASE / 'results' / (
-    'policy_timing_' + datetime.now().strftime('%Y%m%d_%H%M%S')
-)
 SWITCHES = ('s1', 's2', 's3')
 PAIRS = (
     ('00:00:00:00:00:01', '00:00:00:00:00:08'),
@@ -45,7 +43,7 @@ def policy_state(text, blocked):
     )
 
 
-def change_policy(value, label):
+def change_policy(value, label, output_dir):
     start = time.perf_counter()
     (BASE / 'policy.txt').write_text(value + '\n')
     blocked = value == 'block'
@@ -55,42 +53,58 @@ def change_policy(value, label):
         if all(policy_state(t, blocked) for t in tables.values()):
             elapsed = (time.perf_counter() - start) * 1000
             for switch, text in tables.items():
-                (OUT / (label + '_' + switch + '.txt')).write_text(text)
+                (output_dir / (label + '_' + switch + '.txt')).write_text(text)
             return elapsed
         time.sleep(0.01)
 
     raise RuntimeError('Policy state not confirmed within 5 seconds')
 
 
-OUT.mkdir(parents=True)
-rows = []
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--controller', choices=('reactive', 'proactive'),
+                        default='reactive', help='Controller currently running (default: reactive)')
+    args = parser.parse_args(argv)
+    log_path = BASE / (args.controller + '_logs.csv')
+    if not log_path.is_file():
+        parser.error('Controller log not found: {}; start the selected controller first'.format(log_path))
+    prefix = 'proactive_' if args.controller == 'proactive' else ''
+    output_dir = BASE / 'results' / (
+        prefix + 'policy_timing_' + datetime.now().strftime('%Y%m%d_%H%M%S')
+    )
+    output_dir.mkdir(parents=True)
+    rows = []
 
-try:
-    # Establish an allowed starting state; exclude from measurements.
-    change_policy('allow', 'initial')
-    time.sleep(0.3)
+    try:
+        # Establish an allowed starting state; exclude from measurements.
+        change_policy('allow', 'initial', output_dir)
+        time.sleep(0.3)
 
-    for trial in range(1, 4):
-        for policy in ('block', 'allow'):
-            label = 'trial{}_{}'.format(trial, policy)
-            elapsed = change_policy(policy, label)
-            rows.append([trial, policy, round(elapsed, 3)])
-            print('{}: {:.3f} ms'.format(label, elapsed), flush=True)
-            time.sleep(0.3)
-finally:
-    # Restore allowed policy even if a measurement fails.
-    (BASE / 'policy.txt').write_text('allow\n')
-    with (OUT / 'policy_timing.csv').open('w', newline='') as stream:
-        writer = csv.writer(stream)
-        writer.writerow(['trial', 'policy', 'request_to_verified_state_ms'])
-        writer.writerows(rows)
-    shutil.copy2(BASE / 'reactive_logs.csv', OUT / 'reactive_logs.csv')
+        for trial in range(1, 4):
+            for policy in ('block', 'allow'):
+                label = 'trial{}_{}'.format(trial, policy)
+                elapsed = change_policy(policy, label, output_dir)
+                rows.append([trial, policy, round(elapsed, 3)])
+                print('{}: {:.3f} ms'.format(label, elapsed), flush=True)
+                time.sleep(0.3)
+    finally:
+        # Restore allowed policy even if a measurement fails.
+        (BASE / 'policy.txt').write_text('allow\n')
+        with (output_dir / 'policy_timing.csv').open('w', newline='') as stream:
+            writer = csv.writer(stream)
+            writer.writerow(['trial', 'policy', 'request_to_verified_state_ms'])
+            writer.writerows(rows)
+        shutil.copy2(log_path, output_dir / log_path.name)
 
-for policy in ('block', 'allow'):
-    values = [r[2] for r in rows if r[1] == policy]
-    if values:
-        print('{} average: {:.3f} ms'.format(
-            policy, statistics.mean(values)
-        ))
+    for policy in ('block', 'allow'):
+        values = [r[2] for r in rows if r[1] == policy]
+        if values:
+            print('{} average: {:.3f} ms'.format(
+                policy, statistics.mean(values)
+            ))
 
-print('Saved results:', OUT)
+    print('Saved results:', output_dir)
+
+
+if __name__ == '__main__':
+    main()
