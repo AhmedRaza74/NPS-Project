@@ -14,9 +14,10 @@ cd ~/NPS-Project
 git branch --show-current
 ```
 
-Expected branch: `Proactive-Arsalan`. The default `main` branch does not contain
-this work. If `~/NPS-Project` already exists, keep it and use a different new
-directory name for the clone, adjusting the later `cd` commands accordingly.
+Expected branch: `Proactive-Arsalan`. The proactive implementation is also
+available on `main` after the merge; use `Proactive-Arsalan` for ongoing changes.
+If `~/NPS-Project` already exists, keep it and use a different new directory name
+for the clone, adjusting the later `cd` commands accordingly.
 
 Alternatively, use your VM's shared folder, drag-and-drop, or a USB drive to
 copy the current Windows project from
