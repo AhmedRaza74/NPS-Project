@@ -80,7 +80,7 @@ Optional local checks, using **Python 3.11 or newer**:
 python3 -m unittest discover -s tests -v
 ```
 
-Expected: **16 tests pass**. These use boundary doubles and do not replace the
+Expected: **23 tests pass**. These use boundary doubles and do not replace the
 live tests below. An older controller Python does not need to be upgraded just
 to run these tests; use a separate interpreter if needed.
 

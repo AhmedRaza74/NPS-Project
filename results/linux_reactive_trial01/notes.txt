@@ -1,0 +1,1 @@
+h8_h1_restored.txt and s1-s3_restored.txt were captured later on 2026-11-28 in a fresh reactive session (new Mininet and controller, policy allow): h8->h1 0% loss with a 46.5 ms first reply while the controller learned the path (7 Packet-In, 4 Flow-Mod), and no policy drop rules on any switch.

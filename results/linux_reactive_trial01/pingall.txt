@@ -1,0 +1,15 @@
+# Transcribed from the Mininet terminal on 2026-11-28 (pingall output is not saved by the CLI).
+*** Ping: testing ping reachability
+h1 -> h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12
+h2 -> h1 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12
+h3 -> h1 h2 h4 h5 h6 h7 h8 h9 h10 h11 h12
+h4 -> h1 h2 h3 h5 h6 h7 h8 h9 h10 h11 h12
+h5 -> h1 h2 h3 h4 h6 h7 h8 h9 h10 h11 h12
+h6 -> h1 h2 h3 h4 h5 h7 h8 h9 h10 h11 h12
+h7 -> h1 h2 h3 h4 h5 h6 h8 h9 h10 h11 h12
+h8 -> h1 h2 h3 h4 h5 h6 h7 h9 h10 h11 h12
+h9 -> h1 h2 h3 h4 h5 h6 h7 h8 h10 h11 h12
+h10 -> h1 h2 h3 h4 h5 h6 h7 h8 h9 h11 h12
+h11 -> h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h12
+h12 -> h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11
+*** Results: 0% dropped (132/132 received)

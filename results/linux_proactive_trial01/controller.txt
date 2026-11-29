@@ -1,0 +1,109 @@
+loading app proactive_controller.py
+loading app ryu.controller.ofp_handler
+instantiating app proactive_controller.py of ProactiveController
+CSV log: /home/mininet/NPS-Project/proactive_logs.csv
+instantiating app ryu.controller.ofp_handler of OFPHandler
+FLOW_MOD_SENT switch=1 src= dst= in_port= action=TABLE_MISS_DROP
+FLOW_MOD_SENT switch=1 src=00:00:00:00:00:01 dst=00:00:00:00:00:08 in_port= action=POLICY_UNBLOCK
+FLOW_MOD_SENT switch=1 src=00:00:00:00:00:08 dst=00:00:00:00:00:01 in_port= action=POLICY_UNBLOCK
+FLOW_MOD_SENT switch=1 src= dst=00:00:00:00:00:01 in_port= action=OUTPUT:1
+FLOW_MOD_SENT switch=1 src= dst=00:00:00:00:00:02 in_port= action=OUTPUT:2
+FLOW_MOD_SENT switch=1 src= dst=00:00:00:00:00:03 in_port= action=OUTPUT:3
+FLOW_MOD_SENT switch=1 src= dst=00:00:00:00:00:04 in_port= action=OUTPUT:4
+FLOW_MOD_SENT switch=1 src= dst=00:00:00:00:00:05 in_port= action=OUTPUT:5
+FLOW_MOD_SENT switch=1 src= dst=00:00:00:00:00:06 in_port= action=OUTPUT:5
+FLOW_MOD_SENT switch=1 src= dst=00:00:00:00:00:07 in_port= action=OUTPUT:5
+FLOW_MOD_SENT switch=1 src= dst=00:00:00:00:00:08 in_port= action=OUTPUT:5
+FLOW_MOD_SENT switch=1 src= dst=00:00:00:00:00:09 in_port= action=OUTPUT:5
+FLOW_MOD_SENT switch=1 src= dst=00:00:00:00:00:0a in_port= action=OUTPUT:5
+FLOW_MOD_SENT switch=1 src= dst=00:00:00:00:00:0b in_port= action=OUTPUT:5
+FLOW_MOD_SENT switch=1 src= dst=00:00:00:00:00:0c in_port= action=OUTPUT:5
+FLOW_MOD_SENT switch=1 src= dst=ff:ff:ff:ff:ff:ff in_port= action=BROADCAST_FLOOD
+FLOW_MOD_SENT switch=3 src= dst= in_port= action=TABLE_MISS_DROP
+FLOW_MOD_SENT switch=3 src=00:00:00:00:00:01 dst=00:00:00:00:00:08 in_port= action=POLICY_UNBLOCK
+FLOW_MOD_SENT switch=3 src=00:00:00:00:00:08 dst=00:00:00:00:00:01 in_port= action=POLICY_UNBLOCK
+FLOW_MOD_SENT switch=3 src= dst=00:00:00:00:00:01 in_port= action=OUTPUT:5
+FLOW_MOD_SENT switch=3 src= dst=00:00:00:00:00:02 in_port= action=OUTPUT:5
+FLOW_MOD_SENT switch=3 src= dst=00:00:00:00:00:03 in_port= action=OUTPUT:5
+FLOW_MOD_SENT switch=3 src= dst=00:00:00:00:00:04 in_port= action=OUTPUT:5
+FLOW_MOD_SENT switch=3 src= dst=00:00:00:00:00:05 in_port= action=OUTPUT:5
+FLOW_MOD_SENT switch=3 src= dst=00:00:00:00:00:06 in_port= action=OUTPUT:5
+FLOW_MOD_SENT switch=3 src= dst=00:00:00:00:00:07 in_port= action=OUTPUT:5
+FLOW_MOD_SENT switch=3 src= dst=00:00:00:00:00:08 in_port= action=OUTPUT:5
+FLOW_MOD_SENT switch=3 src= dst=00:00:00:00:00:09 in_port= action=OUTPUT:1
+FLOW_MOD_SENT switch=3 src= dst=00:00:00:00:00:0a in_port= action=OUTPUT:2
+FLOW_MOD_SENT switch=3 src= dst=00:00:00:00:00:0b in_port= action=OUTPUT:3
+FLOW_MOD_SENT switch=3 src= dst=00:00:00:00:00:0c in_port= action=OUTPUT:4
+FLOW_MOD_SENT switch=3 src= dst=ff:ff:ff:ff:ff:ff in_port= action=BROADCAST_FLOOD
+FLOW_MOD_SENT switch=2 src= dst= in_port= action=TABLE_MISS_DROP
+FLOW_MOD_SENT switch=2 src=00:00:00:00:00:01 dst=00:00:00:00:00:08 in_port= action=POLICY_UNBLOCK
+FLOW_MOD_SENT switch=2 src=00:00:00:00:00:08 dst=00:00:00:00:00:01 in_port= action=POLICY_UNBLOCK
+FLOW_MOD_SENT switch=2 src= dst=00:00:00:00:00:01 in_port= action=OUTPUT:5
+FLOW_MOD_SENT switch=2 src= dst=00:00:00:00:00:02 in_port= action=OUTPUT:5
+FLOW_MOD_SENT switch=2 src= dst=00:00:00:00:00:03 in_port= action=OUTPUT:5
+FLOW_MOD_SENT switch=2 src= dst=00:00:00:00:00:04 in_port= action=OUTPUT:5
+FLOW_MOD_SENT switch=2 src= dst=00:00:00:00:00:05 in_port= action=OUTPUT:1
+FLOW_MOD_SENT switch=2 src= dst=00:00:00:00:00:06 in_port= action=OUTPUT:2
+FLOW_MOD_SENT switch=2 src= dst=00:00:00:00:00:07 in_port= action=OUTPUT:3
+FLOW_MOD_SENT switch=2 src= dst=00:00:00:00:00:08 in_port= action=OUTPUT:4
+FLOW_MOD_SENT switch=2 src= dst=00:00:00:00:00:09 in_port= action=OUTPUT:6
+FLOW_MOD_SENT switch=2 src= dst=00:00:00:00:00:0a in_port= action=OUTPUT:6
+FLOW_MOD_SENT switch=2 src= dst=00:00:00:00:00:0b in_port= action=OUTPUT:6
+FLOW_MOD_SENT switch=2 src= dst=00:00:00:00:00:0c in_port= action=OUTPUT:6
+FLOW_MOD_SENT switch=2 src= dst=ff:ff:ff:ff:ff:ff in_port= action=BROADCAST_FLOOD
+POLICY_CHANGE H1<->H8: BLOCK
+FLOW_MOD_SENT switch=1 src=00:00:00:00:00:01 dst=00:00:00:00:00:08 in_port= action=POLICY_BLOCK
+FLOW_MOD_SENT switch=1 src=00:00:00:00:00:08 dst=00:00:00:00:00:01 in_port= action=POLICY_BLOCK
+FLOW_MOD_SENT switch=3 src=00:00:00:00:00:01 dst=00:00:00:00:00:08 in_port= action=POLICY_BLOCK
+FLOW_MOD_SENT switch=3 src=00:00:00:00:00:08 dst=00:00:00:00:00:01 in_port= action=POLICY_BLOCK
+FLOW_MOD_SENT switch=2 src=00:00:00:00:00:01 dst=00:00:00:00:00:08 in_port= action=POLICY_BLOCK
+FLOW_MOD_SENT switch=2 src=00:00:00:00:00:08 dst=00:00:00:00:00:01 in_port= action=POLICY_BLOCK
+POLICY_CHANGE H1<->H8: ALLOW
+FLOW_MOD_SENT switch=1 src=00:00:00:00:00:01 dst=00:00:00:00:00:08 in_port= action=POLICY_UNBLOCK
+FLOW_MOD_SENT switch=1 src=00:00:00:00:00:08 dst=00:00:00:00:00:01 in_port= action=POLICY_UNBLOCK
+FLOW_MOD_SENT switch=3 src=00:00:00:00:00:01 dst=00:00:00:00:00:08 in_port= action=POLICY_UNBLOCK
+FLOW_MOD_SENT switch=3 src=00:00:00:00:00:08 dst=00:00:00:00:00:01 in_port= action=POLICY_UNBLOCK
+FLOW_MOD_SENT switch=2 src=00:00:00:00:00:01 dst=00:00:00:00:00:08 in_port= action=POLICY_UNBLOCK
+FLOW_MOD_SENT switch=2 src=00:00:00:00:00:08 dst=00:00:00:00:00:01 in_port= action=POLICY_UNBLOCK
+POLICY_CHANGE H1<->H8: BLOCK
+FLOW_MOD_SENT switch=1 src=00:00:00:00:00:01 dst=00:00:00:00:00:08 in_port= action=POLICY_BLOCK
+FLOW_MOD_SENT switch=1 src=00:00:00:00:00:08 dst=00:00:00:00:00:01 in_port= action=POLICY_BLOCK
+FLOW_MOD_SENT switch=3 src=00:00:00:00:00:01 dst=00:00:00:00:00:08 in_port= action=POLICY_BLOCK
+FLOW_MOD_SENT switch=3 src=00:00:00:00:00:08 dst=00:00:00:00:00:01 in_port= action=POLICY_BLOCK
+FLOW_MOD_SENT switch=2 src=00:00:00:00:00:01 dst=00:00:00:00:00:08 in_port= action=POLICY_BLOCK
+FLOW_MOD_SENT switch=2 src=00:00:00:00:00:08 dst=00:00:00:00:00:01 in_port= action=POLICY_BLOCK
+POLICY_CHANGE H1<->H8: ALLOW
+FLOW_MOD_SENT switch=1 src=00:00:00:00:00:01 dst=00:00:00:00:00:08 in_port= action=POLICY_UNBLOCK
+FLOW_MOD_SENT switch=1 src=00:00:00:00:00:08 dst=00:00:00:00:00:01 in_port= action=POLICY_UNBLOCK
+FLOW_MOD_SENT switch=3 src=00:00:00:00:00:01 dst=00:00:00:00:00:08 in_port= action=POLICY_UNBLOCK
+FLOW_MOD_SENT switch=3 src=00:00:00:00:00:08 dst=00:00:00:00:00:01 in_port= action=POLICY_UNBLOCK
+FLOW_MOD_SENT switch=2 src=00:00:00:00:00:01 dst=00:00:00:00:00:08 in_port= action=POLICY_UNBLOCK
+FLOW_MOD_SENT switch=2 src=00:00:00:00:00:08 dst=00:00:00:00:00:01 in_port= action=POLICY_UNBLOCK
+POLICY_CHANGE H1<->H8: BLOCK
+FLOW_MOD_SENT switch=1 src=00:00:00:00:00:01 dst=00:00:00:00:00:08 in_port= action=POLICY_BLOCK
+FLOW_MOD_SENT switch=1 src=00:00:00:00:00:08 dst=00:00:00:00:00:01 in_port= action=POLICY_BLOCK
+FLOW_MOD_SENT switch=3 src=00:00:00:00:00:01 dst=00:00:00:00:00:08 in_port= action=POLICY_BLOCK
+FLOW_MOD_SENT switch=3 src=00:00:00:00:00:08 dst=00:00:00:00:00:01 in_port= action=POLICY_BLOCK
+FLOW_MOD_SENT switch=2 src=00:00:00:00:00:01 dst=00:00:00:00:00:08 in_port= action=POLICY_BLOCK
+FLOW_MOD_SENT switch=2 src=00:00:00:00:00:08 dst=00:00:00:00:00:01 in_port= action=POLICY_BLOCK
+POLICY_CHANGE H1<->H8: ALLOW
+FLOW_MOD_SENT switch=1 src=00:00:00:00:00:01 dst=00:00:00:00:00:08 in_port= action=POLICY_UNBLOCK
+FLOW_MOD_SENT switch=1 src=00:00:00:00:00:08 dst=00:00:00:00:00:01 in_port= action=POLICY_UNBLOCK
+FLOW_MOD_SENT switch=3 src=00:00:00:00:00:01 dst=00:00:00:00:00:08 in_port= action=POLICY_UNBLOCK
+FLOW_MOD_SENT switch=3 src=00:00:00:00:00:08 dst=00:00:00:00:00:01 in_port= action=POLICY_UNBLOCK
+FLOW_MOD_SENT switch=2 src=00:00:00:00:00:01 dst=00:00:00:00:00:08 in_port= action=POLICY_UNBLOCK
+FLOW_MOD_SENT switch=2 src=00:00:00:00:00:08 dst=00:00:00:00:00:01 in_port= action=POLICY_UNBLOCK
+POLICY_CHANGE H1<->H8: BLOCK
+FLOW_MOD_SENT switch=1 src=00:00:00:00:00:01 dst=00:00:00:00:00:08 in_port= action=POLICY_BLOCK
+FLOW_MOD_SENT switch=1 src=00:00:00:00:00:08 dst=00:00:00:00:00:01 in_port= action=POLICY_BLOCK
+FLOW_MOD_SENT switch=3 src=00:00:00:00:00:01 dst=00:00:00:00:00:08 in_port= action=POLICY_BLOCK
+FLOW_MOD_SENT switch=3 src=00:00:00:00:00:08 dst=00:00:00:00:00:01 in_port= action=POLICY_BLOCK
+FLOW_MOD_SENT switch=2 src=00:00:00:00:00:01 dst=00:00:00:00:00:08 in_port= action=POLICY_BLOCK
+FLOW_MOD_SENT switch=2 src=00:00:00:00:00:08 dst=00:00:00:00:00:01 in_port= action=POLICY_BLOCK
+POLICY_CHANGE H1<->H8: ALLOW
+FLOW_MOD_SENT switch=1 src=00:00:00:00:00:01 dst=00:00:00:00:00:08 in_port= action=POLICY_UNBLOCK
+FLOW_MOD_SENT switch=1 src=00:00:00:00:00:08 dst=00:00:00:00:00:01 in_port= action=POLICY_UNBLOCK
+FLOW_MOD_SENT switch=3 src=00:00:00:00:00:01 dst=00:00:00:00:00:08 in_port= action=POLICY_UNBLOCK
+FLOW_MOD_SENT switch=3 src=00:00:00:00:00:08 dst=00:00:00:00:00:01 in_port= action=POLICY_UNBLOCK
+FLOW_MOD_SENT switch=2 src=00:00:00:00:00:01 dst=00:00:00:00:00:08 in_port= action=POLICY_UNBLOCK
+FLOW_MOD_SENT switch=2 src=00:00:00:00:00:08 dst=00:00:00:00:00:01 in_port= action=POLICY_UNBLOCK

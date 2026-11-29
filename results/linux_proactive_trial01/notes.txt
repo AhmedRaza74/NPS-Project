@@ -1,0 +1,1 @@
+The saved ping.txt is the second h1->h8 run of this session. An earlier unsaved run had a max RTT of 0.863 ms, so the true first packet was at most 0.863 ms.

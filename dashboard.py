@@ -1,0 +1,767 @@
+#!/usr/bin/env python3
+"""Results dashboard for the reactive vs proactive experiments.
+
+Reads the saved evidence in results/ and either writes an offline HTML page
+(default: dashboard.html) or prints the same summary in the terminal.
+
+    python3 dashboard.py              # write dashboard.html
+    python3 dashboard.py --terminal   # print tables in the terminal
+
+Uses only the standard library (Python 3.8+); the page needs no internet.
+"""
+
+import argparse
+import csv
+import html
+import json
+import math
+import re
+import statistics
+from datetime import datetime
+from pathlib import Path
+
+BASE = Path(__file__).resolve().parent
+RESULTS = BASE / 'results'
+CONTROLLERS = ('reactive', 'proactive')
+LABEL = {'reactive': 'Reactive', 'proactive': 'Proactive'}
+SWITCHES = ('s1', 's2', 's3')
+STAGES = ('startup', 'blocked', 'restored')
+POLICY_COOKIE = 'cookie=0xa108'
+
+# (file stem, description, expected loss %)
+POLICY_TESTS = (
+    ('h1_h8_blocked', 'h1 → h8 while blocked', 100),
+    ('h8_h1_blocked', 'h8 → h1 while blocked', 100),
+    ('h2_h8_control', 'h2 → h8 while blocked (control)', 0),
+    ('h1_h8_restored', 'h1 → h8 after allow', 0),
+    ('h8_h1_restored', 'h8 → h1 after allow', 0),
+)
+
+
+# ---------------------------------------------------------------- parsing
+
+def read_text(path):
+    try:
+        return path.read_text(encoding='utf-8', errors='replace')
+    except OSError:
+        return None
+
+
+def parse_ping(text):
+    """Return per-reply RTTs and the transmitted/received/loss summary."""
+    if not text:
+        return None
+    rtts = [float(m.group(2)) for m in
+            re.finditer(r'icmp_seq=(\d+)\s+ttl=\d+\s+time=([\d.]+)\s*ms', text)]
+    summary = re.search(
+        r'(\d+) packets transmitted, (\d+) received.*?([\d.]+)% packet loss', text)
+    if not summary:
+        return None
+    return {
+        'rtts': rtts,
+        'transmitted': int(summary.group(1)),
+        'received': int(summary.group(2)),
+        'loss': float(summary.group(3)),
+    }
+
+
+def parse_pingall(text):
+    if not text:
+        return None
+    m = re.search(r'Results:\s*([\d.]+)% dropped \((\d+)/(\d+) received\)', text)
+    if not m:
+        return None
+    return {'dropped': float(m.group(1)), 'received': int(m.group(2)),
+            'total': int(m.group(3))}
+
+
+def last_counts(path):
+    """Cumulative (packet_in_count, flow_mod_count) from a controller CSV."""
+    text = read_text(path)
+    if not text:
+        return None
+    rows = [r for r in csv.reader(text.splitlines()) if r]
+    if len(rows) < 2:
+        return (0, 0)
+    try:
+        return (int(rows[-1][-2]), int(rows[-1][-1]))
+    except (ValueError, IndexError):
+        return None
+
+
+def flow_lines(text):
+    return [l.strip() for l in (text or '').splitlines() if 'cookie=' in l]
+
+
+def parse_timing(path):
+    text = read_text(path)
+    if not text:
+        return None
+    out = {'block': [], 'allow': []}
+    for row in csv.DictReader(text.splitlines()):
+        try:
+            out[row['policy']].append(float(row['request_to_verified_state_ms']))
+        except (KeyError, ValueError):
+            continue
+    return out
+
+
+def latest_timing(controller):
+    pattern = ('proactive_policy_timing_*' if controller == 'proactive'
+               else 'policy_timing_*')
+    dirs = sorted(d for d in RESULTS.glob(pattern)
+                  if (d / 'policy_timing.csv').is_file())
+    if not dirs:
+        return None, None
+    return dirs[-1].name, parse_timing(dirs[-1] / 'policy_timing.csv')
+
+
+def load_trial(controller, folder):
+    trial = {'name': folder.name, 'controller': controller}
+    trial['ping'] = parse_ping(read_text(folder / 'ping.txt'))
+    trial['pingall'] = parse_pingall(read_text(folder / 'pingall.txt'))
+    before = last_counts(folder / 'log_before_ping.csv')
+    after = last_counts(folder / 'log_after_ping.csv')
+    trial['startup_flow_mods'] = before[1] if before else None
+    if before and after:
+        trial['ping_packet_in'] = after[0] - before[0]
+        trial['ping_flow_mod'] = after[1] - before[1]
+    else:
+        trial['ping_packet_in'] = trial['ping_flow_mod'] = None
+
+    tables = {}
+    for stage in STAGES:
+        for switch in SWITCHES:
+            text = read_text(folder / '{}_{}.txt'.format(switch, stage))
+            if text is not None:
+                tables['{}:{}'.format(stage, switch)] = flow_lines(text)
+    trial['tables'] = tables
+    startup = [len(tables[k]) for k in tables if k.startswith('startup:')]
+    trial['startup_rules'] = startup[0] if startup and len(set(startup)) == 1 else (
+        startup or None)
+
+    def policy_rules(stage):
+        counts = [sum(POLICY_COOKIE in l for l in tables[k])
+                  for k in tables if k.startswith(stage + ':')]
+        return counts or None
+
+    trial['blocked_policy_rules'] = policy_rules('blocked')
+    trial['restored_policy_rules'] = policy_rules('restored')
+
+    tests = {}
+    for stem, _, expected in POLICY_TESTS:
+        result = parse_ping(read_text(folder / (stem + '.txt')))
+        if result is None:
+            tests[stem] = None
+        else:
+            tests[stem] = {'loss': result['loss'],
+                           'passed': result['loss'] == expected}
+    trial['policy_tests'] = tests
+    trial['notes'] = (read_text(folder / 'notes.txt') or '').strip()
+    return trial
+
+
+def load_all():
+    data = {}
+    for controller in CONTROLLERS:
+        trials = [load_trial(controller, d) for d in
+                  sorted(RESULTS.glob('linux_{}_trial*'.format(controller)))
+                  if d.is_dir()]
+        timing_dir, timing = latest_timing(controller)
+        if timing_dir and trials:
+            fill_restored_from_timing(trials[-1], RESULTS / timing_dir)
+        data[controller] = {'trials': trials, 'timing_dir': timing_dir,
+                            'timing': timing}
+    return data
+
+
+def fill_restored_from_timing(trial, timing_dir):
+    """Use measure_policy.py's last 'allow' snapshots when no restored dump was saved.
+
+    measure_policy.py verifies and saves all three flow tables after every
+    allow, so its final snapshot is real evidence of the post-allow state.
+    """
+    if trial['restored_policy_rules'] is not None:
+        return
+    allows = sorted(timing_dir.glob('trial*_allow_s1.txt'))
+    if not allows:
+        return
+    prefix = allows[-1].name[:-len('s1.txt')]
+    counts = []
+    for switch in SWITCHES:
+        text = read_text(timing_dir / (prefix + switch + '.txt'))
+        if text is None:
+            return
+        lines = flow_lines(text)
+        trial['tables']['restored:' + switch] = lines
+        counts.append(sum(POLICY_COOKIE in l for l in lines))
+    trial['restored_policy_rules'] = counts
+    trial['restored_source'] = '{}/{}s1-s3.txt'.format(timing_dir.name, prefix)
+
+
+# ------------------------------------------------------------- summaries
+
+def mean(values):
+    values = [v for v in values if v is not None]
+    return statistics.mean(values) if values else None
+
+
+def summarize(entry):
+    trials = entry['trials']
+    pings = [t['ping'] for t in trials if t['ping'] and t['ping']['rtts']]
+    s = {
+        'trials': len(trials),
+        'first_rtt': mean([p['rtts'][0] for p in pings]),
+        'later_rtt': mean([statistics.mean(p['rtts'][1:])
+                           for p in pings if len(p['rtts']) > 1]),
+        'loss': mean([p['loss'] for p in pings]),
+        'ping_packet_in': mean([t['ping_packet_in'] for t in trials]),
+        'ping_flow_mod': mean([t['ping_flow_mod'] for t in trials]),
+        'startup_flow_mods': mean([t['startup_flow_mods'] for t in trials]),
+        'startup_rules': next((t['startup_rules'] for t in trials
+                               if isinstance(t['startup_rules'], int)), None),
+    }
+    pingalls = [t['pingall'] for t in trials if t['pingall']]
+    s['pingall'] = pingalls[-1] if pingalls else None
+    timing = entry['timing'] or {}
+    s['block_avg'] = mean(timing.get('block', []))
+    s['allow_avg'] = mean(timing.get('allow', []))
+    return s
+
+
+def fmt(value, unit='', digits=3):
+    if value is None:
+        return '—'
+    if isinstance(value, float):
+        if value.is_integer() and digits <= 1:
+            text = str(int(value))
+        else:
+            text = '{:.{}f}'.format(value, digits).rstrip('0').rstrip('.')
+    else:
+        text = str(value)
+    return text + (' ' + unit if unit else '')
+
+
+def comparison_rows(summary):
+    r, p = summary['reactive'], summary['proactive']
+
+    def pingall(s):
+        pa = s['pingall']
+        return ('{:g}% dropped ({}/{})'.format(pa['dropped'], pa['received'], pa['total'])
+                if pa else '—')
+
+    return [
+        ('Flow entries per switch at startup', fmt(r['startup_rules']), fmt(p['startup_rules'])),
+        ('Startup Flow-Mod messages', fmt(r['startup_flow_mods'], digits=1), fmt(p['startup_flow_mods'], digits=1)),
+        ('First ping RTT (h1 → h8)', fmt(r['first_rtt'], 'ms'), fmt(p['first_rtt'], 'ms')),
+        ('Mean RTT, later replies', fmt(r['later_rtt'], 'ms'), fmt(p['later_rtt'], 'ms')),
+        ('Ping loss', fmt(r['loss'], '%', 1), fmt(p['loss'], '%', 1)),
+        ('Packet-In during the ping', fmt(r['ping_packet_in'], digits=1), fmt(p['ping_packet_in'], digits=1)),
+        ('Flow-Mod during the ping', fmt(r['ping_flow_mod'], digits=1), fmt(p['ping_flow_mod'], digits=1)),
+        ('pingall', pingall(r), pingall(p)),
+        ('Policy block time (avg)', fmt(r['block_avg'], 'ms', 1), fmt(p['block_avg'], 'ms', 1)),
+        ('Policy allow time (avg)', fmt(r['allow_avg'], 'ms', 1), fmt(p['allow_avg'], 'ms', 1)),
+    ]
+
+
+def policy_test_rows(data):
+    rows = []
+    for stem, description, expected in POLICY_TESTS:
+        cells = []
+        for controller in CONTROLLERS:
+            results = [t['policy_tests'].get(stem) for t in data[controller]['trials']]
+            results = [x for x in results if x is not None]
+            if not results:
+                cells.append(('missing', 'not captured'))
+            elif all(x['passed'] for x in results):
+                cells.append(('pass', '{:g}% loss'.format(results[-1]['loss'])))
+            else:
+                cells.append(('fail', '{:g}% loss'.format(results[-1]['loss'])))
+        rows.append((description, '{}% loss'.format(expected), cells))
+    return rows
+
+
+# -------------------------------------------------------------- terminal
+
+ASCII = str.maketrans({'→': '->', '↔': '<->', '—': '-', '·': '-'})
+
+
+def say(text=''):
+    # Windows and SSH consoles may not be UTF-8; keep terminal output ASCII.
+    print(str(text).translate(ASCII).encode('ascii', 'replace').decode('ascii'))
+
+
+def print_table(headers, rows):
+    headers = [str(h).translate(ASCII) for h in headers]
+    rows = [[str(x).translate(ASCII) for x in row] for row in rows]
+    widths = [max(len(str(x)) for x in col) for col in zip(headers, *rows)]
+    line = '  '.join('{:<%d}' % w for w in widths)
+    say(line.format(*headers))
+    say('  '.join('-' * w for w in widths))
+    for row in rows:
+        say(line.format(*row))
+
+
+def terminal(data, summary):
+    say('\nReactive vs Proactive Flow Installation — results\n')
+    say('Trials: reactive {}, proactive {}\n'.format(
+        summary['reactive']['trials'], summary['proactive']['trials']))
+    print_table(('Metric', 'Reactive', 'Proactive'), comparison_rows(summary))
+    say('\nPolicy tests (rules-based modification)\n')
+    print_table(('Test', 'Expected', 'Reactive', 'Proactive'),
+                [(d, e, c[0][1] + ' ' + c[0][0].upper(), c[1][1] + ' ' + c[1][0].upper())
+                 for d, e, c in policy_test_rows(data)])
+    for controller in CONTROLLERS:
+        timing = data[controller]['timing']
+        if timing:
+            say('\n{} policy timing ({}):'.format(LABEL[controller], data[controller]['timing_dir']))
+            say('  block: ' + ', '.join('{:.1f}'.format(v) for v in timing['block']) + ' ms')
+            say('  allow: ' + ', '.join('{:.1f}'.format(v) for v in timing['allow']) + ' ms')
+        for trial in data[controller]['trials']:
+            if trial['notes']:
+                say('\nNote ({}): {}'.format(trial['name'], trial['notes']))
+    say()
+
+
+# ------------------------------------------------------------------ svg
+
+def esc(value):
+    return html.escape(str(value), quote=True)
+
+
+def bar_path(x, y, w, h, r=4):
+    """Bar anchored at the baseline with a rounded top (data end)."""
+    if h <= 0:
+        return ''
+    r = min(r, w / 2, h)
+    return ('M{x},{b} V{yr} Q{x},{y} {xr},{y} H{xw_r} Q{xw},{y} {xw},{yr} V{b} Z'
+            .format(x=x, b=y + h, y=y, yr=y + r, xr=x + r, xw=x + w, xw_r=x + w - r))
+
+
+def rtt_chart(data):
+    series = {}
+    for controller in CONTROLLERS:
+        pings = [t['ping'] for t in data[controller]['trials'] if t['ping'] and t['ping']['rtts']]
+        if pings:
+            series[controller] = pings[0]['rtts']
+    if not series:
+        return '<p class="empty">No ping data yet.</p>'
+    W, H, L, R, T, B = 680, 300, 56, 96, 16, 40
+    n = max(len(v) for v in series.values())
+    values = [v for s in series.values() for v in s if v > 0]
+    lo = 10 ** math.floor(math.log10(min(values)))
+    hi = 10 ** math.ceil(math.log10(max(values)))
+
+    def sx(i):
+        return L + (W - L - R) * (i / max(n - 1, 1))
+
+    def sy(v):
+        return T + (H - T - B) * (1 - (math.log10(v) - math.log10(lo)) /
+                                  (math.log10(hi) - math.log10(lo)))
+
+    out = ['<svg viewBox="0 0 {} {}" role="img" aria-label="RTT per ping, log scale">'.format(W, H)]
+    tick = lo
+    while tick <= hi * 1.0001:
+        y = sy(tick)
+        out.append('<line class="grid" x1="{}" x2="{}" y1="{:.1f}" y2="{:.1f}"/>'.format(L, W - R, y, y))
+        out.append('<text class="axis" x="{}" y="{:.1f}" text-anchor="end" dy="4">{:g}</text>'.format(L - 8, y, tick))
+        tick *= 10
+    for i in range(n):
+        out.append('<text class="axis" x="{:.1f}" y="{}" text-anchor="middle">{}</text>'.format(sx(i), H - B + 18, i + 1))
+    out.append('<text class="axis" x="{}" y="{}" text-anchor="middle">ICMP sequence number</text>'.format((L + W - R) / 2, H - 4))
+    out.append('<text class="axis" x="12" y="{}" transform="rotate(-90 12 {})" text-anchor="middle">RTT (ms, log scale)</text>'.format((T + H - B) / 2, (T + H - B) / 2))
+    for controller, rtts in series.items():
+        pts = ' '.join('{:.1f},{:.1f}'.format(sx(i), sy(v)) for i, v in enumerate(rtts) if v > 0)
+        out.append('<polyline class="line s-{}" points="{}"/>'.format(controller, pts))
+        for i, v in enumerate(rtts):
+            out.append('<circle class="dot s-{}" cx="{:.1f}" cy="{:.1f}" r="4"/>'.format(controller, sx(i), sy(v)))
+        out.append('<text class="direct" x="{:.1f}" y="{:.1f}" dy="4">{}</text>'.format(
+            sx(len(rtts) - 1) + 10, sy(rtts[-1]) + (-8 if controller == 'reactive' else 8), LABEL[controller]))
+        out.append('<text class="value" x="{:.1f}" y="{:.1f}" dx="8" dy="-8">{:g} ms</text>'.format(
+            sx(0), sy(rtts[0]), rtts[0]))
+    step = (W - L - R) / max(n - 1, 1)
+    for i in range(n):
+        tip = 'Ping {}: '.format(i + 1) + ' · '.join(
+            '{} {:g} ms'.format(LABEL[c], s[i]) for c, s in series.items() if i < len(s))
+        out.append('<rect class="hit" x="{:.1f}" y="{}" width="{:.1f}" height="{}" data-tip="{}" data-x="{:.1f}"/>'.format(
+            sx(i) - step / 2, T, step, H - T - B, esc(tip), sx(i)))
+    out.append('<line class="crosshair" x1="0" x2="0" y1="{}" y2="{}"/>'.format(T, H - B))
+    out.append('</svg>')
+    return ''.join(out)
+
+
+def grouped_bars(groups, unit='', aria=''):
+    """groups: list of (label, {controller: value})."""
+    W, H, L, R, T, B = 680, 280, 48, 16, 24, 44
+    values = [v for _, vals in groups for v in vals.values() if v is not None]
+    if not values:
+        return '<p class="empty">No data yet.</p>'
+    top = max(values) * 1.15 or 1
+    nice = 10 ** math.floor(math.log10(top))
+    top = math.ceil(top / nice) * nice
+    gw = (W - L - R) / len(groups)
+    bw = min(36, gw / 3)
+
+    def sy(v):
+        return T + (H - T - B) * (1 - v / top)
+
+    out = ['<svg viewBox="0 0 {} {}" role="img" aria-label="{}">'.format(W, H, esc(aria))]
+    for k in range(5):
+        v = top * k / 4
+        y = sy(v)
+        out.append('<line class="{}" x1="{}" x2="{}" y1="{:.1f}" y2="{:.1f}"/>'.format(
+            'baseline' if k == 0 else 'grid', L, W - R, y, y))
+        out.append('<text class="axis" x="{}" y="{:.1f}" text-anchor="end" dy="4">{:g}</text>'.format(L - 8, y, round(v, 2)))
+    for gi, (label, vals) in enumerate(groups):
+        cx = L + gw * gi + gw / 2
+        out.append('<text class="axis" x="{:.1f}" y="{}" text-anchor="middle">{}</text>'.format(cx, H - B + 18, esc(label)))
+        for ci, controller in enumerate(CONTROLLERS):
+            v = vals.get(controller)
+            if v is None:
+                continue
+            x = cx - bw - 1 + ci * (bw + 2)
+            y = sy(v)
+            path = bar_path(x, y, bw, sy(0) - y)
+            tip = '{} · {}: {:g}{}'.format(label, LABEL[controller], round(v, 3), (' ' + unit) if unit else '')
+            if path:
+                out.append('<path class="bar s-{}" d="{}"/>'.format(controller, path))
+            out.append('<text class="value" x="{:.1f}" y="{:.1f}" text-anchor="middle">{:g}</text>'.format(
+                x + bw / 2, y - 6, round(v, 1)))
+            out.append('<rect class="hit" x="{:.1f}" y="{}" width="{:.1f}" height="{:.1f}" data-tip="{}"/>'.format(
+                x - 1, T, bw + 2, sy(0) - T, esc(tip)))
+    out.append('</svg>')
+    return ''.join(out)
+
+
+def topology_svg():
+    W, H = 760, 300
+    sx = {1: 150, 2: 380, 3: 610}
+    out = ['<svg viewBox="0 0 {} {}" role="img" aria-label="Topology: controller, 3 switches, 12 hosts">'.format(W, H)]
+    out.append('<g class="ctrl-link">')
+    for s in sx.values():
+        out.append('<line x1="380" y1="52" x2="{}" y2="128"/>'.format(s))
+    out.append('</g>')
+    out.append('<rect class="node ctrl" x="300" y="18" width="160" height="36" rx="8"/>')
+    out.append('<text class="node-label" x="380" y="41" text-anchor="middle">c0 · Ryu (127.0.0.1:6653)</text>')
+    out.append('<line class="link" x1="{}" y1="146" x2="{}" y2="146"/>'.format(sx[1] + 34, sx[2] - 34))
+    out.append('<line class="link" x1="{}" y1="146" x2="{}" y2="146"/>'.format(sx[2] + 34, sx[3] - 34))
+    for a, b, pa, pb in ((1, 2, 5, 5), (2, 3, 6, 5)):
+        out.append('<text class="port" x="{}" y="140">eth{}</text>'.format(sx[a] + 38, pa))
+        out.append('<text class="port" x="{}" y="140" text-anchor="end">eth{}</text>'.format(sx[b] - 38, pb))
+    for s, x in sx.items():
+        out.append('<rect class="node switch" x="{}" y="128" width="68" height="36" rx="8"/>'.format(x - 34))
+        out.append('<text class="node-label" x="{}" y="151" text-anchor="middle">s{}</text>'.format(x, s))
+        for k in range(4):
+            h = (s - 1) * 4 + k + 1
+            hx = x - 75 + k * 50
+            out.append('<line class="link" x1="{}" y1="164" x2="{}" y2="230"/>'.format(x - 18 + k * 12, hx))
+            out.append('<text class="port" x="{}" y="188" text-anchor="middle">{}</text>'.format(
+                (x - 18 + k * 12 + hx) / 2 + (-6 if k < 2 else 6), k + 1))
+            out.append('<rect class="node host" x="{}" y="230" width="42" height="28" rx="6"/>'.format(hx - 21))
+            out.append('<text class="node-label" x="{}" y="249" text-anchor="middle">h{}</text>'.format(hx, h))
+            out.append('<text class="port" x="{}" y="274" text-anchor="middle">.{}</text>'.format(hx, h))
+    out.append('<text class="axis" x="{}" y="294" text-anchor="middle">Hosts 10.0.0.1–12/24 · MAC 00:00:00:00:00:01–0c · OpenFlow 1.3 · numbers on links are switch ports</text>'.format(W / 2))
+    out.append('</svg>')
+    return ''.join(out)
+
+
+# ----------------------------------------------------------------- html
+
+CSS = """
+:root{color-scheme:light;--page:#f9f9f7;--surface:#fcfcfb;--ink:#0b0b0b;--ink2:#52514e;--muted:#898781;
+--grid:#e1e0d9;--base:#c3c2b7;--ring:rgba(11,11,11,.10);--s-reactive:#2a78d6;--s-proactive:#eb6834;
+--good:#006300;--good-bg:#e3f3e3;--bad:#d03b3b;--bad-bg:#fbe7e7;--miss:#52514e;--miss-bg:#efeee9;--code:#f2f1ec}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--page:#0d0d0d;--surface:#1a1a19;
+--ink:#f0efec;--ink2:#c3c2b7;--grid:#2c2c2a;--base:#383835;--ring:rgba(255,255,255,.10);--s-reactive:#3987e5;
+--s-proactive:#d95926;--good:#0ca30c;--good-bg:#132a13;--bad:#e66767;--bad-bg:#331717;--miss:#c3c2b7;--miss-bg:#262624;--code:#121211}}
+:root[data-theme="dark"]{color-scheme:dark;--page:#0d0d0d;--surface:#1a1a19;--ink:#f0efec;--ink2:#c3c2b7;--grid:#2c2c2a;
+--base:#383835;--ring:rgba(255,255,255,.10);--s-reactive:#3987e5;--s-proactive:#d95926;--good:#0ca30c;--good-bg:#132a13;
+--bad:#e66767;--bad-bg:#331717;--miss:#c3c2b7;--miss-bg:#262624;--code:#121211}
+*{box-sizing:border-box}body{margin:0;background:var(--page);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1100px;margin:0 auto;padding:24px 16px 64px}
+header h1{font-size:28px;margin:0 0 4px}header p{margin:0;color:var(--ink2)}
+.toolbar{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:16px}
+button.theme{background:var(--surface);color:var(--ink);border:1px solid var(--ring);border-radius:8px;padding:6px 12px;cursor:pointer;font:inherit}
+.badges{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
+.badge{display:inline-flex;gap:6px;align-items:center;padding:6px 12px;border-radius:999px;font-weight:600;font-size:14px}
+.badge.pass{background:var(--good-bg);color:var(--good)}.badge.fail{background:var(--bad-bg);color:var(--bad)}.badge.missing{background:var(--miss-bg);color:var(--miss)}
+section{background:var(--surface);border:1px solid var(--ring);border-radius:12px;padding:20px;margin:16px 0}
+section h2{font-size:18px;margin:0 0 4px}section .sub{margin:0 0 16px;color:var(--ink2);font-size:14px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.tile{background:var(--surface);border:1px solid var(--ring);border-radius:12px;padding:16px}
+.tile h3{margin:0 0 8px;font-size:13px;font-weight:600;color:var(--ink2)}
+.tile .pair{display:flex;gap:16px;align-items:baseline;flex-wrap:wrap}
+.tile .num{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+.tile .who{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink2)}
+.key{width:10px;height:10px;border-radius:3px;display:inline-block}.key.s-reactive{background:var(--s-reactive)}.key.s-proactive{background:var(--s-proactive)}
+.legend{display:flex;gap:16px;font-size:13px;color:var(--ink2);margin-bottom:8px}
+svg{width:100%;height:auto;display:block;overflow:visible}
+.grid{stroke:var(--grid);stroke-width:1}.baseline{stroke:var(--base);stroke-width:1}
+.axis{fill:var(--muted);font-size:12px}.value{fill:var(--ink2);font-size:12px;font-variant-numeric:tabular-nums}
+.direct{fill:var(--ink);font-size:12px;font-weight:600}
+.line{fill:none;stroke-width:2;stroke-linejoin:round}.line.s-reactive{stroke:var(--s-reactive)}.line.s-proactive{stroke:var(--s-proactive)}
+.dot{stroke:var(--surface);stroke-width:2}.dot.s-reactive,.bar.s-reactive{fill:var(--s-reactive)}.dot.s-proactive,.bar.s-proactive{fill:var(--s-proactive)}
+.hit{fill:transparent}.crosshair{stroke:var(--base);stroke-width:1;visibility:hidden}
+.node{fill:var(--surface);stroke:var(--ink2);stroke-width:1.5}.node.ctrl{stroke-dasharray:4 3}.node.switch{fill:var(--code)}
+.node-label{fill:var(--ink);font-size:13px;font-weight:600}.port{fill:var(--muted);font-size:11px}
+.link{stroke:var(--ink2);stroke-width:1.5}.ctrl-link line{stroke:var(--muted);stroke-width:1;stroke-dasharray:4 4}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--grid);vertical-align:top}th{color:var(--ink2);font-weight:600}
+.status{font-weight:600}.status.pass{color:var(--good)}.status.fail{color:var(--bad)}.status.missing{color:var(--miss)}
+.table-wrap{overflow-x:auto}
+details{margin-top:12px}summary{cursor:pointer;color:var(--ink2);font-size:14px}
+.controls{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+select{font:inherit;background:var(--surface);color:var(--ink);border:1px solid var(--ring);border-radius:8px;padding:6px 10px}
+pre{background:var(--code);border:1px solid var(--ring);border-radius:8px;padding:12px;overflow-x:auto;font-size:12px;line-height:1.6;margin:0}
+pre .hl{background:var(--bad-bg);color:var(--bad);display:inline-block;min-width:100%}
+.note{border-left:3px solid var(--base);padding:4px 12px;color:var(--ink2);font-size:14px;margin:8px 0}
+.empty{color:var(--muted)}ul{margin:0;padding-left:20px}li{margin:4px 0}
+#tip{position:fixed;pointer-events:none;background:var(--surface);color:var(--ink);border:1px solid var(--ring);border-radius:8px;
+padding:6px 10px;font-size:13px;box-shadow:0 4px 16px rgba(0,0,0,.12);display:none;z-index:10;max-width:320px}
+code{font-family:ui-monospace,Consolas,monospace;font-size:13px}
+"""
+
+JS = """
+(function(){
+  var tip=document.getElementById('tip');
+  document.querySelectorAll('.hit').forEach(function(el){
+    el.addEventListener('mousemove',function(e){
+      tip.textContent=el.getAttribute('data-tip');tip.style.display='block';
+      var x=e.clientX+14,y=e.clientY+14;if(x+tip.offsetWidth>innerWidth-8)x=e.clientX-tip.offsetWidth-14;
+      tip.style.left=x+'px';tip.style.top=y+'px';
+      var cx=el.getAttribute('data-x'),svg=el.ownerSVGElement,ch=svg&&svg.querySelector('.crosshair');
+      if(cx&&ch){ch.setAttribute('x1',cx);ch.setAttribute('x2',cx);ch.style.visibility='visible';}
+    });
+    el.addEventListener('mouseleave',function(){tip.style.display='none';
+      var ch=el.ownerSVGElement&&el.ownerSVGElement.querySelector('.crosshair');if(ch)ch.style.visibility='hidden';});
+  });
+  var root=document.documentElement,btn=document.getElementById('theme');
+  function stored(){try{return localStorage.getItem('nps-theme')}catch(e){return null}}
+  var t=stored();if(t)root.setAttribute('data-theme',t);
+  btn.addEventListener('click',function(){
+    var dark=root.getAttribute('data-theme')?root.getAttribute('data-theme')==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
+    var next=dark?'light':'dark';root.setAttribute('data-theme',next);try{localStorage.setItem('nps-theme',next)}catch(e){}
+  });
+  var tables=JSON.parse(document.getElementById('flow-data').textContent);
+  var c=document.getElementById('f-ctrl'),st=document.getElementById('f-stage'),sw=document.getElementById('f-switch'),
+      out=document.getElementById('f-out'),cap=document.getElementById('f-cap');
+  function esc(s){return s.replace(/[&<>]/g,function(m){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[m]})}
+  function show(){
+    var lines=(tables[c.value]||{})[st.value+':'+sw.value];
+    if(!lines){out.innerHTML='<span>Not captured for this trial.</span>';cap.textContent='';return;}
+    out.innerHTML=lines.map(function(l){var h=l.indexOf('cookie=0xa108')>=0;return h?'<span class="hl">'+esc(l)+'</span>':esc(l)}).join('\\n');
+    var pol=lines.filter(function(l){return l.indexOf('cookie=0xa108')>=0}).length;
+    cap.textContent=lines.length+' flow entries'+(pol?' · '+pol+' policy drop rules (highlighted)':'');
+  }
+  [c,st,sw].forEach(function(e){e.addEventListener('change',show)});show();
+})();
+"""
+
+
+def tile(title, r, p, unit=''):
+    def cell(controller, value):
+        return ('<div><div class="num">{}</div><div class="who"><span class="key s-{}"></span>{}</div></div>'
+                .format(esc(value), controller, LABEL[controller]))
+    return ('<div class="tile"><h3>{}</h3><div class="pair">{}{}</div></div>'
+            .format(esc(title), cell('reactive', r), cell('proactive', p)))
+
+
+def build_html(data, summary):
+    r, p = summary['reactive'], summary['proactive']
+    all_trials = data['reactive']['trials'] + data['proactive']['trials']
+
+    # Approval badges. The node count is fixed by topology.py; policy status
+    # comes from the saved ping tests.
+    rows = policy_test_rows(data)
+    statuses = [cell[0] for _, _, cells in rows for cell in cells]
+    if 'fail' in statuses:
+        policy_ok = 'fail'
+    elif 'pass' in statuses:
+        policy_ok = 'pass'
+    else:
+        policy_ok = 'missing'
+    badges = [
+        ('pass', '✓ 15 nodes: 12 hosts + 3 switches (≥ 10 required)'),
+        (policy_ok, {'pass': '✓', 'fail': '✗', 'missing': '•'}[policy_ok] +
+         ' Rules-based modification: live H1↔H8 block / allow'),
+    ]
+
+    tiles = ''.join([
+        tile('First ping RTT (h1 → h8)', fmt(r['first_rtt'], 'ms'), fmt(p['first_rtt'], 'ms')),
+        tile('Packet-In during the ping', fmt(r['ping_packet_in'], digits=1), fmt(p['ping_packet_in'], digits=1)),
+        tile('Flow-Mod during the ping', fmt(r['ping_flow_mod'], digits=1), fmt(p['ping_flow_mod'], digits=1)),
+        tile('Rules per switch at startup', fmt(r['startup_rules']), fmt(p['startup_rules'])),
+    ])
+
+    messages = grouped_bars([
+        ('Startup Flow-Mods', {'reactive': r['startup_flow_mods'], 'proactive': p['startup_flow_mods']}),
+        ('Packet-In during ping', {'reactive': r['ping_packet_in'], 'proactive': p['ping_packet_in']}),
+        ('Flow-Mod during ping', {'reactive': r['ping_flow_mod'], 'proactive': p['ping_flow_mod']}),
+    ], aria='Controller messages')
+
+    timing_groups = []
+    for policy in ('block', 'allow'):
+        n = max(len((data[c]['timing'] or {}).get(policy, [])) for c in CONTROLLERS)
+        for i in range(n):
+            vals = {}
+            for c in CONTROLLERS:
+                seq = (data[c]['timing'] or {}).get(policy, [])
+                vals[c] = seq[i] if i < len(seq) else None
+            timing_groups.append(('{} {}'.format(policy.capitalize(), i + 1), vals))
+    timing_chart = grouped_bars(timing_groups, unit='ms', aria='Policy update time')
+
+    legend = ('<div class="legend"><span><span class="key s-reactive"></span> Reactive</span>'
+              '<span><span class="key s-proactive"></span> Proactive</span></div>')
+
+    comp = ''.join('<tr><td>{}</td><td>{}</td><td>{}</td></tr>'.format(esc(a), esc(b), esc(c))
+                   for a, b, c in comparison_rows(summary))
+
+    tests = ''.join(
+        '<tr><td>{}</td><td>{}</td>{}</tr>'.format(
+            esc(d), esc(e), ''.join('<td class="status {}">{} {}</td>'.format(
+                s, {'pass': '✓', 'fail': '✗', 'missing': '–'}[s], esc(text)) for s, text in cells))
+        for d, e, cells in rows)
+
+    def rule_counts(controller, key):
+        trials = [t for t in data[controller]['trials'] if t[key]]
+        if not trials:
+            return 'not captured'
+        text = esc(' / '.join(str(v) for v in trials[-1][key]))
+        if key == 'restored_policy_rules' and trials[-1].get('restored_source'):
+            text += '<br><span class="sub">from <code>measure_policy.py</code> snapshot</span>'
+        return text
+
+    rule_rows = (
+        '<tr><td>Policy drop rules per switch (s1 / s2 / s3) after <code>block</code></td><td>2 / 2 / 2</td><td>{}</td><td>{}</td></tr>'
+        '<tr><td>Policy drop rules per switch after <code>allow</code></td><td>0 / 0 / 0</td><td>{}</td><td>{}</td></tr>'
+    ).format(rule_counts('reactive', 'blocked_policy_rules'), rule_counts('proactive', 'blocked_policy_rules'),
+             rule_counts('reactive', 'restored_policy_rules'), rule_counts('proactive', 'restored_policy_rules'))
+
+    timing_rows = ''
+    for c in CONTROLLERS:
+        t = data[c]['timing'] or {}
+        timing_rows += '<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>'.format(
+            LABEL[c], ', '.join('{:.1f}'.format(v) for v in t.get('block', [])) or '—',
+            ', '.join('{:.1f}'.format(v) for v in t.get('allow', [])) or '—',
+            esc(data[c]['timing_dir'] or '—'))
+
+    rtt_rows = ''
+    for c in CONTROLLERS:
+        for t in data[c]['trials']:
+            if t['ping']:
+                rtt_rows += '<tr><td>{} · {}</td><td>{}</td></tr>'.format(
+                    LABEL[c], esc(t['name']), ', '.join('{:g}'.format(v) for v in t['ping']['rtts']))
+
+    trial_rows = ''
+    for c in CONTROLLERS:
+        for t in data[c]['trials']:
+            ping = t['ping'] or {}
+            rtts = ping.get('rtts') or []
+            trial_rows += '<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>'.format(
+                LABEL[c], esc(t['name']), fmt(rtts[0] if rtts else None, 'ms'),
+                fmt(statistics.mean(rtts[1:]) if len(rtts) > 1 else None, 'ms'),
+                '{}/{}'.format(ping.get('received', '—'), ping.get('transmitted', '—')),
+                fmt(t['ping_packet_in']), fmt(t['ping_flow_mod']))
+
+    notes = ''.join('<p class="note"><strong>{} · {}:</strong> {}</p>'.format(
+        LABEL[t['controller']], esc(t['name']), esc(t['notes'])) for t in all_trials if t['notes'])
+
+    flow_data = {c: {} for c in CONTROLLERS}
+    for c in CONTROLLERS:
+        if data[c]['trials']:
+            flow_data[c] = data[c]['trials'][-1]['tables']
+
+    evidence = ''.join('<li><code>results/{}/</code></li>'.format(esc(t['name'])) for t in all_trials)
+    evidence += ''.join('<li><code>results/{}/</code> (policy timing, {})</li>'.format(
+        esc(data[c]['timing_dir']), LABEL[c]) for c in CONTROLLERS if data[c]['timing_dir'])
+
+    return """<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NPS Results Dashboard</title><style>{css}</style></head><body><main>
+<div class="toolbar"><header><h1>Reactive vs Proactive Flow Installation</h1>
+<p>CY4049 Network Protocols &amp; Standards · Ahmed Raza (22K-4780) &amp; Arslan Mir (23K-2085) · Ryu + OpenFlow 1.3 + Mininet</p></header>
+<button class="theme" id="theme" type="button">Toggle theme</button></div>
+<div class="badges">{badges}</div>
+
+<div class="tiles">{tiles}</div>
+{notes}
+
+<section><h2>Topology</h2><p class="sub">The same network for both controllers: 3 OpenFlow switches in a line, 4 hosts each, one remote Ryu controller.</p>
+{topology}</section>
+
+<section><h2>Round-trip time of each ping</h2>
+<p class="sub">h1 → h8, 11 pings, first traffic of a fresh run. Log scale, because the reactive first ping is about 100× slower than every other reply.</p>
+{legend}{rtt}
+<details><summary>Show data</summary><div class="table-wrap"><table><tr><th>Run</th><th>RTT per ping (ms)</th></tr>{rtt_rows}</table></div></details></section>
+
+<div class="two">
+<section><h2>Controller messages</h2><p class="sub">Reactive works when traffic arrives; proactive does all its work when a switch connects.</p>
+{legend}{messages}</section>
+<section><h2>Policy update time</h2><p class="sub">Write to <code>policy.txt</code> → drop rules verified on all 3 switches (includes the 0.2 s polling interval).</p>
+{legend}{timing}
+<details><summary>Show data</summary><div class="table-wrap"><table><tr><th>Controller</th><th>Block (ms)</th><th>Allow (ms)</th><th>Source</th></tr>{timing_rows}</table></div></details></section>
+</div>
+
+<section><h2>Rules-based modification (policy tests)</h2>
+<p class="sub">Writing <code>block</code> to <code>policy.txt</code> adds priority-100 drop rules (cookie <code>0xa108</code>) for H1↔H8 on every switch; <code>allow</code> removes only those rules. The controller keeps running throughout.</p>
+<div class="table-wrap"><table><tr><th>Test</th><th>Expected</th><th>Reactive</th><th>Proactive</th></tr>{tests}{rule_rows}</table></div></section>
+
+<section><h2>Full comparison</h2><p class="sub">Averaged over {rt} reactive and {pt} proactive trial(s).</p>
+<div class="table-wrap"><table><tr><th>Metric</th><th>Reactive</th><th>Proactive</th></tr>{comp}</table></div>
+<details><summary>Per-trial values</summary><div class="table-wrap"><table><tr><th>Controller</th><th>Trial</th><th>First RTT</th><th>Later RTT</th><th>Replies</th><th>Packet-In</th><th>Flow-Mod</th></tr>{trial_rows}</table></div></details>
+</section>
+
+<section><h2>Flow tables</h2><p class="sub">Captured with <code>ovs-ofctl dump-flows</code> from the latest trial of each controller.</p>
+<div class="controls">
+<select id="f-ctrl" aria-label="Controller"><option value="proactive">Proactive</option><option value="reactive">Reactive</option></select>
+<select id="f-stage" aria-label="Stage"><option value="startup">At startup (before traffic)</option><option value="blocked">Policy: block</option><option value="restored">Policy: allow again</option></select>
+<select id="f-switch" aria-label="Switch"><option>s1</option><option>s2</option><option>s3</option></select>
+</div><p class="sub" id="f-cap"></p><pre id="f-out"></pre></section>
+
+<section><h2>Findings</h2><ul>
+<li><strong>Reactive</strong> pays at the first packet: it goes to the controller (Packet-In), which installs a rule (Flow-Mod) before forwarding. That round-trip is the slow first ping.</li>
+<li><strong>Proactive</strong> pays once, when each switch connects, so traffic never reaches the controller and the first packet is as fast as the rest.</li>
+<li>After the first packet both forward inside the switch, so later RTTs are similar.</li>
+<li>Policy update times are similar because both controllers share the same policy code; most of the time is the polling interval and the flow-dump check.</li>
+</ul>
+<details><summary>Evidence files and limitations</summary><ul>{evidence}
+<li>RTTs in a VM vary between runs; more trials give a fairer average.</li>
+<li>First-ping RTT includes ARP and VM scheduling, not only controller processing.</li></ul></details>
+</section>
+<p class="sub">Generated {generated} by <code>dashboard.py</code> from <code>results/</code>.</p>
+</main><div id="tip" role="tooltip"></div>
+<script type="application/json" id="flow-data">{flow_data}</script>
+<script>{js}</script></body></html>
+""".format(
+        css=CSS, js=JS,
+        badges=''.join('<span class="badge {}">{}</span>'.format(s, esc(t)) for s, t in badges),
+        tiles=tiles, notes=notes, topology=topology_svg(), legend=legend,
+        rtt=rtt_chart(data), rtt_rows=rtt_rows, messages=messages, timing=timing_chart,
+        timing_rows=timing_rows, tests=tests, rule_rows=rule_rows, comp=comp,
+        rt=r['trials'], pt=p['trials'], trial_rows=trial_rows, evidence=evidence,
+        generated=datetime.now().strftime('%Y-%m-%d %H:%M'),
+        flow_data=json.dumps(flow_data).replace('</', '<\\/'),
+    )
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument('--terminal', action='store_true', help='print the summary instead of writing HTML')
+    parser.add_argument('--output', default=str(BASE / 'dashboard.html'), help='HTML output path')
+    args = parser.parse_args(argv)
+
+    data = load_all()
+    summary = {c: summarize(data[c]) for c in CONTROLLERS}
+    if not any(data[c]['trials'] for c in CONTROLLERS):
+        parser.error('no results/linux_<controller>_trial* folders found')
+    if args.terminal:
+        terminal(data, summary)
+        return
+    out = Path(args.output)
+    out.write_text(build_html(data, summary), encoding='utf-8')
+    print('Dashboard written:', out)
+
+
+if __name__ == '__main__':
+    main()

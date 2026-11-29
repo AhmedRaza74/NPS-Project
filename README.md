@@ -21,9 +21,9 @@ A Network Protocols & Standards project built with Ryu, OpenFlow 1.3, and Minine
 
 </div>
 
-> **Validation status:** The latest local run passed all 16 tests. They use
-> Ryu/OpenFlow boundary doubles. Proactive connectivity and performance still
-> need live Linux validation; the committed measurements are reactive results.
+> **Validation status:** All 23 local tests pass (Ryu/OpenFlow boundary doubles).
+> Both controllers were also validated live in the Mininet VM on 2026-11-28:
+> `pingall` 132/132 and the H1↔H8 policy passed for each. See [RESULTS.md](RESULTS.md).
 
 ## Overview
 
@@ -246,7 +246,7 @@ or Open vSwitch installed:
 python3 -m unittest discover -s tests -v
 ```
 
-The latest local run passed **16 tests**, covering all 132 directed host routes,
+The latest local run passed **23 tests** (including the dashboard parsers), covering all 132 directed host routes,
 broadcast and table-miss behavior, policy precedence and polling, startup
 policy handling, disconnect cleanup, log isolation, and measurement outputs.
 
@@ -256,7 +256,37 @@ dispatch, Open vSwitch behavior, packet delivery, or VM performance. Follow the
 
 ## Results
 
-The committed evidence currently covers **reactive experiments only**:
+**Live comparison (2026-11-28):** one fresh trial per controller in the Mininet
+VM. See [RESULTS.md](RESULTS.md) for the full write-up.
+
+| | Reactive | Proactive |
+|---|---:|---:|
+| First ping RTT | 58.1 ms | 0.375 ms |
+| Packet-In / Flow-Mod during the ping | 7 / 4 | 0 / 0 |
+| Startup Flow-Mods | 3 | 48 |
+| `pingall` | 132/132 | 132/132 |
+
+Evidence: `results/linux_reactive_trial01/`, `results/linux_proactive_trial01/`,
+and the two `*policy_timing_20261128_*` folders.
+
+### Dashboard
+
+`dashboard.py` reads `results/` and shows everything in one place: approval
+checks, topology, RTT per ping, controller messages, policy tests and timing, a
+comparison table, and a flow-table viewer. It needs only the standard library
+(Python 3.8+), and the page works offline.
+
+```bash
+python3 dashboard.py              # writes dashboard.html; open it in a browser
+python3 dashboard.py --terminal   # prints the same summary in the terminal
+```
+
+New trial folders named `results/linux_<reactive|proactive>_trialNN/` are
+picked up and averaged automatically. Mininet's `pingall` output is not saved by
+the CLI, so copy its final lines into `pingall.txt` in the trial folder. An
+optional `notes.txt` is shown on the dashboard.
+
+### Earlier reactive evidence
 
 | Directory | Saved evidence |
 |---|---|
@@ -279,7 +309,7 @@ policy timings include polling and flow-dump overhead and establish observed
 flow-table state rather than packet outage duration.
 
 **Preserve each trial's logs before restarting Ryu:** startup overwrites the
-controller's CSV. No proactive live measurements are committed yet.
+controller's CSV.
 
 ## Repository map
 
@@ -291,11 +321,14 @@ NPS-Project/
 ├── topology.py                     # Fixed host addresses and switch ports
 ├── policy.txt                      # allow / block
 ├── measure_policy.py               # Policy-file → observed switch-state timing
+├── dashboard.py                    # results/ → dashboard.html or terminal summary
+├── RESULTS.md                      # Live reactive vs proactive comparison
 ├── reactive_logs.csv               # Saved log; overwritten by reactive runs
 ├── tests/                          # Standard-library behavioral checks
 ├── docs/
 │   ├── linux-testing-guide.md       # VM walkthrough and evidence checklist
 │   └── superpowers/                # Implementation design and plan
+├── report/                         # Final report (NPS_Final_Report.docx / .pdf)
 └── results/                        # Saved experiment evidence
 ```
 
