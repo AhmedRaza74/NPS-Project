@@ -17,7 +17,6 @@ import json
 import math
 import re
 import statistics
-from datetime import datetime
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
@@ -433,15 +432,21 @@ def grouped_bars(groups, unit='', aria=''):
     return ''.join(out)
 
 
-def topology_svg():
+def topology_svg(walk=False):
+    """Static topology; with walk=True, nodes get ids and an animation layer is added."""
     W, H = 760, 300
     sx = {1: 150, 2: 380, 3: 610}
-    out = ['<svg viewBox="0 0 {} {}" role="img" aria-label="Topology: controller, 3 switches, 12 hosts">'.format(W, H)]
+
+    def nid(name):
+        return ' id="w-{}"'.format(name) if walk else ''
+
+    out = ['<svg viewBox="0 0 {} {}"{} role="img" aria-label="Topology: controller, 3 switches, 12 hosts">'.format(
+        W, H, ' id="w-svg"' if walk else '')]
     out.append('<g class="ctrl-link">')
     for s in sx.values():
         out.append('<line x1="380" y1="52" x2="{}" y2="128"/>'.format(s))
     out.append('</g>')
-    out.append('<rect class="node ctrl" x="300" y="18" width="160" height="36" rx="8"/>')
+    out.append('<rect class="node ctrl"{} x="300" y="18" width="160" height="36" rx="8"/>'.format(nid('c0')))
     out.append('<text class="node-label" x="380" y="41" text-anchor="middle">c0 · Ryu (127.0.0.1:6653)</text>')
     out.append('<line class="link" x1="{}" y1="146" x2="{}" y2="146"/>'.format(sx[1] + 34, sx[2] - 34))
     out.append('<line class="link" x1="{}" y1="146" x2="{}" y2="146"/>'.format(sx[2] + 34, sx[3] - 34))
@@ -449,7 +454,8 @@ def topology_svg():
         out.append('<text class="port" x="{}" y="140">eth{}</text>'.format(sx[a] + 38, pa))
         out.append('<text class="port" x="{}" y="140" text-anchor="end">eth{}</text>'.format(sx[b] - 38, pb))
     for s, x in sx.items():
-        out.append('<rect class="node switch" x="{}" y="128" width="68" height="36" rx="8"/>'.format(x - 34))
+        out.append('<rect class="node switch"{} x="{}" y="128" width="68" height="36" rx="8"/>'.format(
+            nid('s{}'.format(s)), x - 34))
         out.append('<text class="node-label" x="{}" y="151" text-anchor="middle">s{}</text>'.format(x, s))
         for k in range(4):
             h = (s - 1) * 4 + k + 1
@@ -457,10 +463,13 @@ def topology_svg():
             out.append('<line class="link" x1="{}" y1="164" x2="{}" y2="230"/>'.format(x - 18 + k * 12, hx))
             out.append('<text class="port" x="{}" y="188" text-anchor="middle">{}</text>'.format(
                 (x - 18 + k * 12 + hx) / 2 + (-6 if k < 2 else 6), k + 1))
-            out.append('<rect class="node host" x="{}" y="230" width="42" height="28" rx="6"/>'.format(hx - 21))
+            out.append('<rect class="node host"{} x="{}" y="230" width="42" height="28" rx="6"/>'.format(
+                nid('h{}'.format(h)), hx - 21))
             out.append('<text class="node-label" x="{}" y="249" text-anchor="middle">h{}</text>'.format(hx, h))
             out.append('<text class="port" x="{}" y="274" text-anchor="middle">.{}</text>'.format(hx, h))
     out.append('<text class="axis" x="{}" y="294" text-anchor="middle">Hosts 10.0.0.1–12/24 · MAC 00:00:00:00:00:01–0c · OpenFlow 1.3 · numbers on links are switch ports</text>'.format(W / 2))
+    if walk:
+        out.append('<g id="w-layer"></g>')
     out.append('</svg>')
     return ''.join(out)
 
@@ -557,6 +566,248 @@ JS = """
   [c,st,sw].forEach(function(e){e.addEventListener('change',show)});show();
 })();
 """
+
+
+# ------------------------------------------------------ packet walkthrough
+
+WALK_CSS = """
+.walk-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(260px,1fr);gap:16px;align-items:start}
+@media (max-width:860px){.walk-grid{grid-template-columns:1fr}}
+.walk-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.walk-controls label{font-size:13px;color:var(--ink2);display:flex;flex-direction:column;gap:2px}
+button.play{background:var(--ink);color:var(--surface);border:0;border-radius:8px;padding:8px 16px;font:inherit;font-weight:600;cursor:pointer;align-self:flex-end}
+button.ghost{background:var(--surface);color:var(--ink);border:1px solid var(--ring);border-radius:8px;padding:7px 12px;font:inherit;cursor:pointer;align-self:flex-end}
+.walk-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.walk-stat{border:1px solid var(--ring);border-radius:10px;padding:8px 10px}
+.walk-stat b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+.walk-stat span{font-size:12px;color:var(--ink2)}
+.walk-step{min-height:44px;margin:0 0 8px;font-size:14px;border-left:3px solid var(--base);padding:4px 10px}
+.walk-log{margin:0;padding:0 0 0 20px;max-height:230px;overflow:auto;font:12px/1.5 ui-monospace,Consolas,monospace;color:var(--ink2)}
+.walk-log li.pi{color:var(--s-reactive)}.walk-log li.fm{color:var(--good)}.walk-log li.drop{color:var(--bad);font-weight:600}
+.walk-tables{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}
+@media (max-width:860px){.walk-tables{grid-template-columns:1fr}}
+.walk-tables h3{font-size:13px;margin:0 0 4px}
+.walk-tables table{font:12px/1.4 ui-monospace,Consolas,monospace}
+.walk-tables td,.walk-tables th{padding:2px 6px}
+.walk-tables tr.pol td{color:var(--bad);font-weight:600}
+.walk-tables tr.new td{color:var(--good);font-weight:600}
+.walk-tables tr.hit td{background:var(--code);outline:2px solid var(--ink2)}
+.walk-tables .scroll{max-height:220px;overflow:auto;border:1px solid var(--ring);border-radius:8px}
+#w-svg .node.flash-good{stroke:var(--good);stroke-width:4}
+#w-svg .node.flash-bad{stroke:var(--bad);stroke-width:4}
+#w-svg .node.flash-ctrl{stroke:var(--s-reactive);stroke-width:4}
+.w-pkt circle{stroke:var(--surface);stroke-width:2}
+.w-pkt.data circle{fill:var(--s-proactive)}.w-pkt.arp circle{fill:var(--muted)}
+.w-pkt.ctrl circle{fill:var(--s-reactive)}.w-pkt.fm circle{fill:var(--good)}
+.w-pkt text{font-size:11px;font-weight:700;fill:var(--ink)}
+.w-drop line{stroke:var(--bad);stroke-width:4;stroke-linecap:round}
+.w-drop text{fill:var(--bad);font-size:12px;font-weight:700}
+.walk-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--ink2);margin-top:6px}
+.walk-legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+"""
+
+WALK_JS = r"""
+(function(){
+  var W=JSON.parse(document.getElementById('walk-data').textContent);
+  var layer=document.getElementById('w-layer'), NS='http://www.w3.org/2000/svg';
+  var $=function(id){return document.getElementById(id)};
+  var SW={s1:[150,146],s2:[380,146],s3:[610,146]}, P={c0:[380,36]};
+  for(var k in SW)P[k]=SW[k];
+  for(var h=1;h<=12;h++){var sn=Math.floor((h-1)/4)+1;P['h'+h]=[SW['s'+sn][0]-75+((h-1)%4)*50,244];}
+  var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var run=0, speed=+document.getElementById('w-speed').value||1, st=null;
+
+  function swOf(host){return 's'+(Math.floor((+host.slice(1)-1)/4)+1);}
+  function portNode(sw,port){var n=+sw.slice(1);if(port<=4)return 'h'+((n-1)*4+port);
+    if(sw==='s1')return 's2'; if(sw==='s3')return 's2'; return port===5?'s1':'s3';}
+  function nodePort(sw,node){if(node[0]==='h')return (+node.slice(1)-1)%4+1;
+    if(sw==='s2')return node==='s1'?5:6; return 5;}
+  function proPort(sw,host){var hs=swOf(host);if(hs===sw)return (+host.slice(1)-1)%4+1;
+    if(sw==='s2'&&hs==='s3')return 6; return 5;}
+  function el(tag,attrs){var e=document.createElementNS(NS,tag);for(var a in attrs)e.setAttribute(a,attrs[a]);return e;}
+  function wait(ms){var my=run;return new Promise(function(r){setTimeout(function(){r(my===run)},reduce?10:ms/speed)});}
+
+  function move(from,to,cls,label){
+    var my=run,a=P[from],b=P[to],g=el('g',{'class':'w-pkt '+cls}),dur=reduce?10:750;
+    g.appendChild(el('circle',{r:7}));
+    if(label){var t=el('text',{y:-11,'text-anchor':'middle'});t.textContent=label;g.appendChild(t);}
+    layer.appendChild(g);
+    return new Promise(function(res){var t0=null;function f(now){if(t0===null)t0=now;
+      if(my!==run){g.remove();return res();}
+      var k=Math.min(1,(now-t0)*speed/dur),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
+      g.setAttribute('transform','translate('+(a[0]+(b[0]-a[0])*e)+','+(a[1]+(b[1]-a[1])*e)+')');
+      if(k<1)requestAnimationFrame(f);else{g.remove();res();}}requestAnimationFrame(f);});
+  }
+  function flash(node,kind){var r=$('w-'+node);if(!r)return;r.classList.add('flash-'+kind);
+    setTimeout(function(){r.classList.remove('flash-'+kind)},reduce?300:900/speed);}
+  function dropMark(at,label){var p=P[at],g=el('g',{'class':'w-drop',transform:'translate('+p[0]+','+(p[1]-30)+')'});
+    g.appendChild(el('line',{x1:-8,y1:-8,x2:8,y2:8}));g.appendChild(el('line',{x1:8,y1:-8,x2:-8,y2:8}));
+    var t=el('text',{y:-14,'text-anchor':'middle'});t.textContent=label;g.appendChild(t);layer.appendChild(g);}
+
+  function log(text,cls){if(!st.animate)return;var li=document.createElement('li');li.textContent=text;if(cls)li.className=cls;
+    var ol=$('w-log');ol.appendChild(li);ol.scrollTop=ol.scrollHeight;}
+  function say(text){if(st.animate)$('w-step').textContent=text;}
+  function counters(){$('w-pi').textContent=st.pi;$('w-fm').textContent=st.fm;}
+
+  function ruleText(r){var m=[];if(r.inp)m.push('in_port='+r.inp);if(r.src)m.push('src='+r.src);
+    if(r.dst)m.push('dst='+(r.dst==='ff'?'ff:ff:ff:ff:ff:ff':r.dst));return m.join(', ')||'any (table-miss)';}
+  function renderTables(hit){var html='';['s1','s2','s3'].forEach(function(sw){
+      var rows=st.tables[sw].slice().sort(function(a,b){return b.p-a.p});
+      html+='<div><h3>'+sw+' · '+rows.length+' rule'+(rows.length===1?'':'s')+'</h3><div class="scroll"><table><tr><th>prio</th><th>match</th><th>action</th></tr>';
+      rows.forEach(function(r){var c=(r.cls||'')+(hit&&hit.sw===sw&&hit.r===r?' hit':'');
+        html+='<tr class="'+c+'"><td>'+r.p+'</td><td>'+ruleText(r)+'</td><td>'+r.a+'</td></tr>';});
+      html+='</table></div></div>';});$('w-tables').innerHTML=html;}
+  function startup(ctrl){var t={};['s1','s2','s3'].forEach(function(sw){
+      if(ctrl==='reactive'){t[sw]=[{p:0,a:'CONTROLLER'}];return;}
+      var rows=[];for(var h=1;h<=12;h++)rows.push({p:10,dst:'h'+h,a:'output:'+proPort(sw,'h'+h)});
+      rows.push({p:1,dst:'ff',a:'FLOOD'});rows.push({p:0,a:'DROP'});t[sw]=rows;});return t;}
+  function match(sw,pkt,inp){var rows=st.tables[sw].slice().sort(function(a,b){return b.p-a.p});
+    for(var i=0;i<rows.length;i++){var r=rows[i];if(r.inp&&r.inp!==inp)continue;if(r.src&&r.src!==pkt.src)continue;
+      if(r.dst&&r.dst!==pkt.dst)continue;return r;}return null;}
+
+  async function atSwitch(sw,inp,pkt){
+    if(pkt.run!==run)return;
+    var r=match(sw,pkt,inp),outs=[];
+    if(st.animate){renderTables({sw:sw,r:r});}
+    if(r.a==='DROP'){
+      if(st.animate){flash(sw,'bad');dropMark(sw,r.p===100?'DROP (prio 100)':'DROP');}
+      log(sw+': '+pkt.kind+' '+pkt.src+'→'+(pkt.dst==='ff'?'broadcast':pkt.dst)+' matched priority-'+r.p+' rule → DROPPED','drop');
+      say(r.p===100?'Dropped at '+sw+': the priority-100 policy rule (cookie 0xa108) beats the forwarding rules.':'Dropped at '+sw+' by the table-miss rule.');
+      st.dropped=true;if(st.animate)await wait(900);return;}
+    if(r.a==='CONTROLLER'){
+      st.pi++;counters();
+      say(sw+' has no matching rule → Packet-In to the controller.');
+      log('PACKET_IN '+sw+' src='+pkt.src+' dst='+(pkt.dst==='ff'?'ff:ff:ff:ff:ff:ff':pkt.dst)+' in_port='+inp,'pi');
+      if(st.animate){flash(sw,'ctrl');await move(sw,'c0','ctrl','PACKET_IN');if(pkt.run!==run)return;}
+      st.mac[sw][pkt.src]=inp;
+      var out=pkt.dst==='ff'?null:st.mac[sw][pkt.dst];
+      if(out){st.fm++;counters();var nr={p:10,inp:inp,src:pkt.src,dst:pkt.dst,a:'output:'+out,cls:'new'};
+        st.tables[sw].push(nr);
+        say('Controller learned the path → Flow-Mod installs a rule on '+sw+'.');
+        log('FLOW_MOD_SENT '+sw+' in_port='+inp+' src='+pkt.src+' dst='+pkt.dst+' → output:'+out,'fm');
+        if(st.animate){await move('c0',sw,'fm','FLOW_MOD');if(pkt.run!==run)return;flash(sw,'good');renderTables({sw:sw,r:nr});}
+        outs=[out];}
+      else{say('Destination unknown → controller tells '+sw+' to FLOOD (no rule installed).');
+        if(st.animate)await move('c0',sw,'ctrl','PACKET_OUT');
+        outs=[1,2,3,4,5,6].filter(function(p){return p!==inp&&(p<=5||sw==='s2')});}
+    }else if(r.a==='FLOOD'){outs=[1,2,3,4,5,6].filter(function(p){return p!==inp&&(p<=5||sw==='s2')});
+      say(sw+': broadcast matches the priority-1 FLOOD rule — no controller needed.');}
+    else{outs=[+r.a.split(':')[1]];
+      if(st.animate&&!r.cls)say(sw+': matched a rule already in the switch → forwarded, no controller.');}
+    if(st.animate)await wait(250);
+    await Promise.all(outs.map(async function(port){var nxt=portNode(sw,port);
+      if(st.animate)await move(sw,nxt,pkt.cls,'');
+      if(pkt.run!==run)return;
+      if(nxt[0]==='h'){if(nxt===pkt.dst){pkt.ok=true;if(st.animate)flash(nxt,'good');}return;}
+      await atSwitch(nxt,nodePort(nxt,sw),pkt);}));
+  }
+  async function send(src,dst,kind,cls){
+    var pkt={src:src,dst:dst,kind:kind,cls:cls,ok:false,run:run};
+    if(st.animate){say(kind+': '+src+' → '+(dst==='ff'?'everyone (broadcast)':dst));log('— '+kind+' '+src+' → '+(dst==='ff'?'broadcast':dst));
+      await move(src,swOf(src),cls,kind.split(' ')[0]);}
+    await atSwitch(swOf(src),nodePort(swOf(src),src),pkt);return pkt.ok||dst==='ff';}
+  async function exchange(a,b,withArp){
+    var my=run;
+    if(withArp){if(!await send(a,'ff','ARP request','arp')||my!==run)return false;
+      if(!await send(b,a,'ARP reply','arp')||my!==run)return false;}
+    if(!await send(a,b,'ICMP request','data')||my!==run)return false;
+    return await send(b,a,'ICMP reply','data');}
+
+  function reset(){run++;st={tables:startup($('w-ctrl').value),mac:{s1:{},s2:{},s3:{}},pi:0,fm:0,animate:true};
+    layer.innerHTML='';$('w-log').innerHTML='';counters();$('w-rtt').textContent='—';$('w-rtt-l').textContent='first-packet RTT';
+    if($('w-pol').value==='block')['s1','s2','s3'].forEach(function(sw){
+      st.tables[sw].push({p:100,src:'h1',dst:'h8',a:'DROP',cls:'pol'},{p:100,src:'h8',dst:'h1',a:'DROP',cls:'pol'});});
+    say('Choose a scenario and press Play.');renderTables();}
+
+  async function play(){
+    reset();var my=run,c=$('w-ctrl').value,pol=$('w-pol').value,pair=$('w-pair').value.split('-'),first=$('w-phase').value==='first';
+    if(!first){st.animate=false;var learnA=pair[0];
+      if(pol==='block'&&pair[0]==='h1'){var saved=st.tables;st.tables=startup(c);}   // traffic before the block
+      await exchange(learnA,pair[1],true);
+      if(saved){['s1','s2','s3'].forEach(function(sw){saved[sw]=saved[sw].filter(function(r){return r.cls==='pol'}).concat(st.tables[sw]);});st.tables=saved;}
+      st.tables.s1.concat(st.tables.s2,st.tables.s3).forEach(function(r){if(r.cls==='new')delete r.cls;});
+      st.pi=0;st.fm=0;st.animate=true;counters();renderTables();
+      say(c==='reactive'?'Rules from the first exchange are already in the switches (ARP also cached).':'ARP already cached; rules are pre-installed.');
+      await wait(1200);}
+    if(my!==run)return;
+    var ok=await exchange(pair[0],pair[1],first);
+    if(my!==run)return;
+    renderTables();
+    var key=c+'|'+pol+'|'+pair.join('-')+'|'+(first?'first':'next'),m=W.measured[key];
+    if(m){$('w-rtt').textContent=m.v;$('w-rtt-l').textContent=m.l;}
+    else{$('w-rtt').textContent=ok?'delivered':'blocked';$('w-rtt-l').textContent='not separately measured';}
+    var msg=ok?'Delivered. Controller messages in this replay: '+st.pi+' Packet-In, '+st.fm+' Flow-Mod.':
+      'Not delivered — the policy drop rule stopped it.'+(first&&pair[0]==='h1'?' (Even the ARP reply h8→h1 is dropped, so the ping fails before any ICMP is sent.)':'');
+    if(m&&m.note)msg+=' '+m.note;
+    say(msg);}
+
+  $('w-play').addEventListener('click',play);$('w-reset').addEventListener('click',reset);
+  $('w-speed').addEventListener('change',function(){speed=+this.value;});
+  ['w-ctrl','w-pol','w-pair','w-phase'].forEach(function(id){$(id).addEventListener('change',reset);});
+  reset();
+})();
+"""
+
+
+def walk_measured(data, summary):
+    """Recorded numbers shown at the end of a matching replay (key: controller|policy|pair|phase)."""
+    r, p = summary['reactive'], summary['proactive']
+    m = {}
+    if r['first_rtt'] is not None:
+        m['reactive|allow|h1-h8|first'] = {
+            'v': fmt(r['first_rtt'], 'ms'), 'l': 'measured first-ping RTT',
+            'note': 'Recorded trial: {} Packet-In, {} Flow-Mod.'.format(
+                fmt(r['ping_packet_in'], digits=1), fmt(r['ping_flow_mod'], digits=1))}
+    if r['later_rtt'] is not None:
+        m['reactive|allow|h1-h8|next'] = {'v': fmt(r['later_rtt'], 'ms'), 'l': 'measured mean RTT, later pings'}
+    if p['first_rtt'] is not None:
+        m['proactive|allow|h1-h8|first'] = {
+            'v': fmt(p['first_rtt'], 'ms'), 'l': 'measured first-ping RTT',
+            'note': 'Recorded trial: {} Packet-In, {} Flow-Mod.'.format(
+                fmt(p['ping_packet_in'], digits=1), fmt(p['ping_flow_mod'], digits=1))}
+    if p['later_rtt'] is not None:
+        m['proactive|allow|h1-h8|next'] = {'v': fmt(p['later_rtt'], 'ms'), 'l': 'measured mean RTT, later pings'}
+    for c in CONTROLLERS:
+        tests = [t['policy_tests'] for t in data[c]['trials']]
+        if any(t.get('h1_h8_blocked') for t in tests):
+            for phase in ('first', 'next'):
+                m['{}|block|h1-h8|{}'.format(c, phase)] = {'v': '100% loss', 'l': 'measured while blocked'}
+        if any(t.get('h2_h8_control') for t in tests):
+            m['{}|block|h2-h8|next'.format(c)] = {'v': '0% loss', 'l': 'measured control pair while blocked'}
+    return m
+
+
+def walk_section(data, summary):
+    controls = (
+        '<div class="walk-controls">'
+        '<label>Controller<select id="w-ctrl"><option value="reactive">Reactive</option>'
+        '<option value="proactive">Proactive</option></select></label>'
+        '<label>Policy<select id="w-pol"><option value="allow">allow</option><option value="block">block</option></select></label>'
+        '<label>Traffic<select id="w-pair"><option value="h1-h8">h1 → h8</option>'
+        '<option value="h2-h8">h2 → h8 (control)</option></select></label>'
+        '<label>Packet<select id="w-phase"><option value="first">first packet (with ARP)</option>'
+        '<option value="next">next packet (rules learned)</option></select></label>'
+        '<label>Speed<select id="w-speed"><option value="0.8">slow</option><option value="1.6" selected>normal</option>'
+        '<option value="3">fast</option><option value="8">very fast</option></select></label>'
+        '<button class="play" id="w-play" type="button">▶ Play</button>'
+        '<button class="ghost" id="w-reset" type="button">Reset</button></div>')
+    side = (
+        '<div class="walk-side"><div class="walk-stats">'
+        '<div class="walk-stat"><b id="w-pi">0</b><span>Packet-In</span></div>'
+        '<div class="walk-stat"><b id="w-fm">0</b><span>Flow-Mod</span></div>'
+        '<div class="walk-stat"><b id="w-rtt">—</b><span id="w-rtt-l">first-packet RTT</span></div></div>'
+        '<p class="walk-step" id="w-step" aria-live="polite"></p>'
+        '<ol class="walk-log" id="w-log"></ol></div>')
+    legend = ('<div class="walk-legend"><span><i style="background:var(--muted)"></i>ARP</span>'
+              '<span><i style="background:var(--s-proactive)"></i>ICMP data</span>'
+              '<span><i style="background:var(--s-reactive)"></i>Packet-In / Packet-Out</span>'
+              '<span><i style="background:var(--good)"></i>Flow-Mod (rule installed)</span>'
+              '<span><i style="background:var(--bad)"></i>dropped</span></div>')
+    return ('<section id="walk"><h2>Packet walkthrough</h2>'
+            '<p class="sub">Replay of the recorded experiment: the rules follow the two controllers\' code and '
+            'the numbers come from <code>results/</code>. It is not a live connection to the network.</p>'
+            + controls + '<div class="walk-grid"><div>' + topology_svg(walk=True) + legend + '</div>' + side +
+            '</div><div class="walk-tables" id="w-tables"></div></section>')
 
 
 def tile(title, r, p, unit=''):
@@ -690,6 +941,8 @@ def build_html(data, summary):
 <section><h2>Topology</h2><p class="sub">The same network for both controllers: 3 OpenFlow switches in a line, 4 hosts each, one remote Ryu controller.</p>
 {topology}</section>
 
+{walk}
+
 <section><h2>Round-trip time of each ping</h2>
 <p class="sub">h1 → h8, 11 pings, first traffic of a fresh run. Log scale, because the reactive first ping is about 100× slower than every other reply.</p>
 {legend}{rtt}
@@ -729,18 +982,18 @@ def build_html(data, summary):
 <li>RTTs in a VM vary between runs; more trials give a fairer average.</li>
 <li>First-ping RTT includes ARP and VM scheduling, not only controller processing.</li></ul></details>
 </section>
-<p class="sub">Generated {generated} by <code>dashboard.py</code> from <code>results/</code>.</p>
 </main><div id="tip" role="tooltip"></div>
 <script type="application/json" id="flow-data">{flow_data}</script>
+<script type="application/json" id="walk-data">{walk_data}</script>
 <script>{js}</script></body></html>
 """.format(
-        css=CSS, js=JS,
+        css=CSS + WALK_CSS, js=JS + WALK_JS, walk=walk_section(data, summary),
+        walk_data=json.dumps({'measured': walk_measured(data, summary)}).replace('</', '<\\/'),
         badges=''.join('<span class="badge {}">{}</span>'.format(s, esc(t)) for s, t in badges),
         tiles=tiles, notes=notes, topology=topology_svg(), legend=legend,
         rtt=rtt_chart(data), rtt_rows=rtt_rows, messages=messages, timing=timing_chart,
         timing_rows=timing_rows, tests=tests, rule_rows=rule_rows, comp=comp,
         rt=r['trials'], pt=p['trials'], trial_rows=trial_rows, evidence=evidence,
-        generated=datetime.now().strftime('%Y-%m-%d %H:%M'),
         flow_data=json.dumps(flow_data).replace('</', '<\\/'),
     )
 

@@ -113,6 +113,12 @@ class TrialTests(unittest.TestCase):
         self.assertIsNone(summary['reactive']['block_avg'])
         page = dashboard.build_html(data, summary)
         self.assertIn('Reactive vs Proactive Flow Installation', page)
+        self.assertIn('id="walk"', page)
+        self.assertIn('id="w-layer"', page)
+        measured = dashboard.walk_measured(data, summary)
+        self.assertEqual(measured['reactive|allow|h1-h8|first']['v'], '58.1 ms')
+        self.assertEqual(measured['reactive|block|h1-h8|next']['v'], '100% loss')
+        self.assertEqual(measured['proactive|block|h2-h8|next']['v'], '0% loss')
         self.assertIn('58.1 ms', page)
         self.assertNotIn('<script src', page)
 

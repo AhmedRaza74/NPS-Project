@@ -276,6 +276,13 @@ checks, topology, RTT per ping, controller messages, policy tests and timing, a
 comparison table, and a flow-table viewer. It needs only the standard library
 (Python 3.8+), and the page works offline.
 
+Its **Packet walkthrough** section animates packets on the topology: choose the
+controller, the policy (allow/block), the host pair and first or next packet,
+then press Play. It shows Packet-In and Flow-Mod messages travelling to and from
+the controller, rules appearing in each switch's flow table, and packets being
+dropped by the priority-100 policy rule. It is a replay that follows the
+controllers' logic; the timings and message counts shown are the recorded ones.
+
 ```bash
 python3 dashboard.py              # writes dashboard.html; open it in a browser
 python3 dashboard.py --terminal   # prints the same summary in the terminal
