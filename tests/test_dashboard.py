@@ -115,6 +115,8 @@ class TrialTests(unittest.TestCase):
         self.assertIn('Reactive vs Proactive Flow Installation', page)
         self.assertIn('id="walk"', page)
         self.assertIn('id="w-layer"', page)
+        for control in ('w-rules', 'w-radd', 'w-l12-down', 'w-l23-down', 'w-src', 'w-dst'):
+            self.assertIn('id="{}"'.format(control), page)
         measured = dashboard.walk_measured(data, summary)
         self.assertEqual(measured['reactive|allow|h1-h8|first']['v'], '58.1 ms')
         self.assertEqual(measured['reactive|block|h1-h8|next']['v'], '100% loss')

@@ -85,6 +85,20 @@ button.ghost{background:var(--surface);color:var(--ink);border:1px solid var(--r
 .w-pkt text{font-size:11px;font-weight:700;fill:var(--ink)}
 .w-drop line{stroke:var(--bad);stroke-width:4;stroke-linecap:round}
 .w-drop text{fill:var(--bad);font-size:12px;font-weight:700}
+.walk-conds{display:grid;grid-template-columns:minmax(200px,1fr) minmax(0,2fr);gap:16px;border:1px solid var(--ring);border-radius:10px;padding:12px;margin-bottom:12px}
+@media (max-width:860px){.walk-conds{grid-template-columns:1fr}}
+.walk-conds h3{font-size:13px;margin:0 0 6px}
+.walk-conds label.check{display:flex;gap:6px;align-items:center;font-size:14px;margin:4px 0}
+.walk-conds .small{font-size:12px;margin:4px 0 0}
+.walk-rules{list-style:none;margin:0 0 8px;padding:0}
+.walk-rules li{display:flex;justify-content:space-between;gap:8px;align-items:center;border:1px solid var(--ring);border-radius:8px;padding:6px 8px;margin-bottom:6px;font-size:13px}
+.walk-rules li b{color:var(--bad)}.walk-rules li small{color:var(--ink2)}.walk-rules li.none{color:var(--ink2)}
+.walk-add{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px;font-size:13px}
+.walk-add label.check{margin:0}
+button.small{padding:4px 10px;font-size:12px}
+#w-svg .link.down{stroke:var(--bad);stroke-width:3;stroke-dasharray:6 4}
+#w-svg .link-x{fill:var(--bad);font-size:16px;font-weight:700;display:none}#w-svg .link-x.on{display:block}
+#w-svg .w-hit{stroke:transparent;stroke-width:16;cursor:pointer}
 .walk-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--ink2);margin-top:6px}
 .walk-legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
 </style></head><body><main>
@@ -99,7 +113,7 @@ button.ghost{background:var(--surface);color:var(--ink);border:1px solid var(--r
 <section><h2>Topology</h2><p class="sub">The same network for both controllers: 3 OpenFlow switches in a line, 4 hosts each, one remote Ryu controller.</p>
 <svg viewBox="0 0 760 300" role="img" aria-label="Topology: controller, 3 switches, 12 hosts"><g class="ctrl-link"><line x1="380" y1="52" x2="150" y2="128"/><line x1="380" y1="52" x2="380" y2="128"/><line x1="380" y1="52" x2="610" y2="128"/></g><rect class="node ctrl" x="300" y="18" width="160" height="36" rx="8"/><text class="node-label" x="380" y="41" text-anchor="middle">c0 · Ryu (127.0.0.1:6653)</text><line class="link" x1="184" y1="146" x2="346" y2="146"/><line class="link" x1="414" y1="146" x2="576" y2="146"/><text class="port" x="188" y="140">eth5</text><text class="port" x="342" y="140" text-anchor="end">eth5</text><text class="port" x="418" y="140">eth6</text><text class="port" x="572" y="140" text-anchor="end">eth5</text><rect class="node switch" x="116" y="128" width="68" height="36" rx="8"/><text class="node-label" x="150" y="151" text-anchor="middle">s1</text><line class="link" x1="132" y1="164" x2="75" y2="230"/><text class="port" x="97.5" y="188" text-anchor="middle">1</text><rect class="node host" x="54" y="230" width="42" height="28" rx="6"/><text class="node-label" x="75" y="249" text-anchor="middle">h1</text><text class="port" x="75" y="274" text-anchor="middle">.1</text><line class="link" x1="144" y1="164" x2="125" y2="230"/><text class="port" x="128.5" y="188" text-anchor="middle">2</text><rect class="node host" x="104" y="230" width="42" height="28" rx="6"/><text class="node-label" x="125" y="249" text-anchor="middle">h2</text><text class="port" x="125" y="274" text-anchor="middle">.2</text><line class="link" x1="156" y1="164" x2="175" y2="230"/><text class="port" x="171.5" y="188" text-anchor="middle">3</text><rect class="node host" x="154" y="230" width="42" height="28" rx="6"/><text class="node-label" x="175" y="249" text-anchor="middle">h3</text><text class="port" x="175" y="274" text-anchor="middle">.3</text><line class="link" x1="168" y1="164" x2="225" y2="230"/><text class="port" x="202.5" y="188" text-anchor="middle">4</text><rect class="node host" x="204" y="230" width="42" height="28" rx="6"/><text class="node-label" x="225" y="249" text-anchor="middle">h4</text><text class="port" x="225" y="274" text-anchor="middle">.4</text><rect class="node switch" x="346" y="128" width="68" height="36" rx="8"/><text class="node-label" x="380" y="151" text-anchor="middle">s2</text><line class="link" x1="362" y1="164" x2="305" y2="230"/><text class="port" x="327.5" y="188" text-anchor="middle">1</text><rect class="node host" x="284" y="230" width="42" height="28" rx="6"/><text class="node-label" x="305" y="249" text-anchor="middle">h5</text><text class="port" x="305" y="274" text-anchor="middle">.5</text><line class="link" x1="374" y1="164" x2="355" y2="230"/><text class="port" x="358.5" y="188" text-anchor="middle">2</text><rect class="node host" x="334" y="230" width="42" height="28" rx="6"/><text class="node-label" x="355" y="249" text-anchor="middle">h6</text><text class="port" x="355" y="274" text-anchor="middle">.6</text><line class="link" x1="386" y1="164" x2="405" y2="230"/><text class="port" x="401.5" y="188" text-anchor="middle">3</text><rect class="node host" x="384" y="230" width="42" height="28" rx="6"/><text class="node-label" x="405" y="249" text-anchor="middle">h7</text><text class="port" x="405" y="274" text-anchor="middle">.7</text><line class="link" x1="398" y1="164" x2="455" y2="230"/><text class="port" x="432.5" y="188" text-anchor="middle">4</text><rect class="node host" x="434" y="230" width="42" height="28" rx="6"/><text class="node-label" x="455" y="249" text-anchor="middle">h8</text><text class="port" x="455" y="274" text-anchor="middle">.8</text><rect class="node switch" x="576" y="128" width="68" height="36" rx="8"/><text class="node-label" x="610" y="151" text-anchor="middle">s3</text><line class="link" x1="592" y1="164" x2="535" y2="230"/><text class="port" x="557.5" y="188" text-anchor="middle">1</text><rect class="node host" x="514" y="230" width="42" height="28" rx="6"/><text class="node-label" x="535" y="249" text-anchor="middle">h9</text><text class="port" x="535" y="274" text-anchor="middle">.9</text><line class="link" x1="604" y1="164" x2="585" y2="230"/><text class="port" x="588.5" y="188" text-anchor="middle">2</text><rect class="node host" x="564" y="230" width="42" height="28" rx="6"/><text class="node-label" x="585" y="249" text-anchor="middle">h10</text><text class="port" x="585" y="274" text-anchor="middle">.10</text><line class="link" x1="616" y1="164" x2="635" y2="230"/><text class="port" x="631.5" y="188" text-anchor="middle">3</text><rect class="node host" x="614" y="230" width="42" height="28" rx="6"/><text class="node-label" x="635" y="249" text-anchor="middle">h11</text><text class="port" x="635" y="274" text-anchor="middle">.11</text><line class="link" x1="628" y1="164" x2="685" y2="230"/><text class="port" x="662.5" y="188" text-anchor="middle">4</text><rect class="node host" x="664" y="230" width="42" height="28" rx="6"/><text class="node-label" x="685" y="249" text-anchor="middle">h12</text><text class="port" x="685" y="274" text-anchor="middle">.12</text><text class="axis" x="380.0" y="294" text-anchor="middle">Hosts 10.0.0.1–12/24 · MAC 00:00:00:00:00:01–0c · OpenFlow 1.3 · numbers on links are switch ports</text></svg></section>
 
-<section id="walk"><h2>Packet walkthrough</h2><p class="sub">Replay of the recorded experiment: the rules follow the two controllers' code and the numbers come from <code>results/</code>. It is not a live connection to the network.</p><div class="walk-controls"><label>Controller<select id="w-ctrl"><option value="reactive">Reactive</option><option value="proactive">Proactive</option></select></label><label>Policy<select id="w-pol"><option value="allow">allow</option><option value="block">block</option></select></label><label>From<select id="w-src"><option value="h1" selected>h1</option><option value="h2">h2</option><option value="h3">h3</option><option value="h4">h4</option><option value="h5">h5</option><option value="h6">h6</option><option value="h7">h7</option><option value="h8">h8</option><option value="h9">h9</option><option value="h10">h10</option><option value="h11">h11</option><option value="h12">h12</option></select></label><label>To<select id="w-dst"><option value="h1">h1</option><option value="h2">h2</option><option value="h3">h3</option><option value="h4">h4</option><option value="h5">h5</option><option value="h6">h6</option><option value="h7">h7</option><option value="h8" selected>h8</option><option value="h9">h9</option><option value="h10">h10</option><option value="h11">h11</option><option value="h12">h12</option></select></label><label>Packet<select id="w-phase"><option value="first">first packet (with ARP)</option><option value="next">next packet (rules learned)</option></select></label><label>Speed<select id="w-speed"><option value="0.8">slow</option><option value="1.6" selected>normal</option><option value="3">fast</option><option value="8">very fast</option></select></label><button class="play" id="w-play" type="button">▶ Play</button><button class="ghost" id="w-reset" type="button">Reset</button></div><div class="walk-grid"><div><svg viewBox="0 0 760 300" id="w-svg" role="img" aria-label="Topology: controller, 3 switches, 12 hosts"><g class="ctrl-link"><line x1="380" y1="52" x2="150" y2="128"/><line x1="380" y1="52" x2="380" y2="128"/><line x1="380" y1="52" x2="610" y2="128"/></g><rect class="node ctrl" id="w-c0" x="300" y="18" width="160" height="36" rx="8"/><text class="node-label" x="380" y="41" text-anchor="middle">c0 · Ryu (127.0.0.1:6653)</text><line class="link" x1="184" y1="146" x2="346" y2="146"/><line class="link" x1="414" y1="146" x2="576" y2="146"/><text class="port" x="188" y="140">eth5</text><text class="port" x="342" y="140" text-anchor="end">eth5</text><text class="port" x="418" y="140">eth6</text><text class="port" x="572" y="140" text-anchor="end">eth5</text><rect class="node switch" id="w-s1" x="116" y="128" width="68" height="36" rx="8"/><text class="node-label" x="150" y="151" text-anchor="middle">s1</text><line class="link" x1="132" y1="164" x2="75" y2="230"/><text class="port" x="97.5" y="188" text-anchor="middle">1</text><rect class="node host" id="w-h1" x="54" y="230" width="42" height="28" rx="6"/><text class="node-label" x="75" y="249" text-anchor="middle">h1</text><text class="port" x="75" y="274" text-anchor="middle">.1</text><line class="link" x1="144" y1="164" x2="125" y2="230"/><text class="port" x="128.5" y="188" text-anchor="middle">2</text><rect class="node host" id="w-h2" x="104" y="230" width="42" height="28" rx="6"/><text class="node-label" x="125" y="249" text-anchor="middle">h2</text><text class="port" x="125" y="274" text-anchor="middle">.2</text><line class="link" x1="156" y1="164" x2="175" y2="230"/><text class="port" x="171.5" y="188" text-anchor="middle">3</text><rect class="node host" id="w-h3" x="154" y="230" width="42" height="28" rx="6"/><text class="node-label" x="175" y="249" text-anchor="middle">h3</text><text class="port" x="175" y="274" text-anchor="middle">.3</text><line class="link" x1="168" y1="164" x2="225" y2="230"/><text class="port" x="202.5" y="188" text-anchor="middle">4</text><rect class="node host" id="w-h4" x="204" y="230" width="42" height="28" rx="6"/><text class="node-label" x="225" y="249" text-anchor="middle">h4</text><text class="port" x="225" y="274" text-anchor="middle">.4</text><rect class="node switch" id="w-s2" x="346" y="128" width="68" height="36" rx="8"/><text class="node-label" x="380" y="151" text-anchor="middle">s2</text><line class="link" x1="362" y1="164" x2="305" y2="230"/><text class="port" x="327.5" y="188" text-anchor="middle">1</text><rect class="node host" id="w-h5" x="284" y="230" width="42" height="28" rx="6"/><text class="node-label" x="305" y="249" text-anchor="middle">h5</text><text class="port" x="305" y="274" text-anchor="middle">.5</text><line class="link" x1="374" y1="164" x2="355" y2="230"/><text class="port" x="358.5" y="188" text-anchor="middle">2</text><rect class="node host" id="w-h6" x="334" y="230" width="42" height="28" rx="6"/><text class="node-label" x="355" y="249" text-anchor="middle">h6</text><text class="port" x="355" y="274" text-anchor="middle">.6</text><line class="link" x1="386" y1="164" x2="405" y2="230"/><text class="port" x="401.5" y="188" text-anchor="middle">3</text><rect class="node host" id="w-h7" x="384" y="230" width="42" height="28" rx="6"/><text class="node-label" x="405" y="249" text-anchor="middle">h7</text><text class="port" x="405" y="274" text-anchor="middle">.7</text><line class="link" x1="398" y1="164" x2="455" y2="230"/><text class="port" x="432.5" y="188" text-anchor="middle">4</text><rect class="node host" id="w-h8" x="434" y="230" width="42" height="28" rx="6"/><text class="node-label" x="455" y="249" text-anchor="middle">h8</text><text class="port" x="455" y="274" text-anchor="middle">.8</text><rect class="node switch" id="w-s3" x="576" y="128" width="68" height="36" rx="8"/><text class="node-label" x="610" y="151" text-anchor="middle">s3</text><line class="link" x1="592" y1="164" x2="535" y2="230"/><text class="port" x="557.5" y="188" text-anchor="middle">1</text><rect class="node host" id="w-h9" x="514" y="230" width="42" height="28" rx="6"/><text class="node-label" x="535" y="249" text-anchor="middle">h9</text><text class="port" x="535" y="274" text-anchor="middle">.9</text><line class="link" x1="604" y1="164" x2="585" y2="230"/><text class="port" x="588.5" y="188" text-anchor="middle">2</text><rect class="node host" id="w-h10" x="564" y="230" width="42" height="28" rx="6"/><text class="node-label" x="585" y="249" text-anchor="middle">h10</text><text class="port" x="585" y="274" text-anchor="middle">.10</text><line class="link" x1="616" y1="164" x2="635" y2="230"/><text class="port" x="631.5" y="188" text-anchor="middle">3</text><rect class="node host" id="w-h11" x="614" y="230" width="42" height="28" rx="6"/><text class="node-label" x="635" y="249" text-anchor="middle">h11</text><text class="port" x="635" y="274" text-anchor="middle">.11</text><line class="link" x1="628" y1="164" x2="685" y2="230"/><text class="port" x="662.5" y="188" text-anchor="middle">4</text><rect class="node host" id="w-h12" x="664" y="230" width="42" height="28" rx="6"/><text class="node-label" x="685" y="249" text-anchor="middle">h12</text><text class="port" x="685" y="274" text-anchor="middle">.12</text><text class="axis" x="380.0" y="294" text-anchor="middle">Hosts 10.0.0.1–12/24 · MAC 00:00:00:00:00:01–0c · OpenFlow 1.3 · numbers on links are switch ports</text><g id="w-layer"></g></svg><div class="walk-legend"><span><i style="background:var(--muted)"></i>ARP</span><span><i style="background:var(--s-proactive)"></i>ICMP data</span><span><i style="background:var(--s-reactive)"></i>Packet-In / Packet-Out</span><span><i style="background:var(--good)"></i>Flow-Mod (rule installed)</span><span><i style="background:var(--bad)"></i>dropped</span></div></div><div class="walk-side"><div class="walk-stats"><div class="walk-stat"><b id="w-pi">0</b><span>Packet-In</span></div><div class="walk-stat"><b id="w-fm">0</b><span>Flow-Mod</span></div><div class="walk-stat"><b id="w-rtt">—</b><span id="w-rtt-l">first-packet RTT</span></div></div><p class="walk-step" id="w-step" aria-live="polite"></p><ol class="walk-log" id="w-log"></ol></div></div><div class="walk-tables" id="w-tables"></div></section>
+<section id="walk"><h2>Packet walkthrough</h2><p class="sub">Simulation of the two controllers' logic on the project topology. Measured numbers from <code>results/</code> appear when a scenario matches the recorded experiment. Custom rules and link failures are what-if scenarios: the deployed <code>policy.txt</code> blocks only h1 ↔ h8.</p><div class="walk-controls"><label>Controller<select id="w-ctrl"><option value="reactive">Reactive</option><option value="proactive">Proactive</option></select></label><label>From<select id="w-src"><option value="h1" selected>h1</option><option value="h2">h2</option><option value="h3">h3</option><option value="h4">h4</option><option value="h5">h5</option><option value="h6">h6</option><option value="h7">h7</option><option value="h8">h8</option><option value="h9">h9</option><option value="h10">h10</option><option value="h11">h11</option><option value="h12">h12</option></select></label><label>To<select id="w-dst"><option value="h1">h1</option><option value="h2">h2</option><option value="h3">h3</option><option value="h4">h4</option><option value="h5">h5</option><option value="h6">h6</option><option value="h7">h7</option><option value="h8" selected>h8</option><option value="h9">h9</option><option value="h10">h10</option><option value="h11">h11</option><option value="h12">h12</option></select></label><label>Packet<select id="w-phase"><option value="first">first packet (with ARP)</option><option value="next">next packet (rules learned)</option></select></label><label>Speed<select id="w-speed"><option value="0.8">slow</option><option value="1.6" selected>normal</option><option value="3">fast</option><option value="8">very fast</option></select></label><button class="play" id="w-play" type="button">▶ Play</button><button class="ghost" id="w-reset" type="button">Reset</button></div><div class="walk-conds"><div><h3>Links</h3><label class="check"><input type="checkbox" id="w-l12-down"> s1–s2 link down</label><label class="check"><input type="checkbox" id="w-l23-down"> s2–s3 link down</label><p class="sub small">Or click a link between two switches in the topology.</p></div><div><h3>Policy rules (priority 100)</h3><ul class="walk-rules" id="w-rules"></ul><div class="walk-add"><select id="w-rtype" aria-label="Rule type"><option value="pair">Block host pair</option><option value="link">Block switch link</option></select><span id="w-rpair"><select id="w-ra" aria-label="First host"><option value="h1">h1</option><option value="h2">h2</option><option value="h3">h3</option><option value="h4">h4</option><option value="h5" selected>h5</option><option value="h6">h6</option><option value="h7">h7</option><option value="h8">h8</option><option value="h9">h9</option><option value="h10">h10</option><option value="h11">h11</option><option value="h12">h12</option></select> ↔ <select id="w-rb" aria-label="Second host"><option value="h1">h1</option><option value="h2">h2</option><option value="h3">h3</option><option value="h4">h4</option><option value="h5">h5</option><option value="h6">h6</option><option value="h7">h7</option><option value="h8" selected>h8</option><option value="h9">h9</option><option value="h10">h10</option><option value="h11">h11</option><option value="h12">h12</option></select><label class="check"><input type="checkbox" id="w-rboth" checked> both directions</label></span><span id="w-rlink" hidden><select id="w-rl" aria-label="Switch link"><option value="l12">s1 ↔ s2</option><option value="l23">s2 ↔ s3</option></select></span><button class="ghost" id="w-radd" type="button">Add rule</button></div><div class="walk-add"><button class="ghost small" id="w-rpreset" type="button">Recorded experiment: block h1 ↔ h8</button><button class="ghost small" id="w-rclear" type="button">Clear all rules (allow)</button></div></div></div><div class="walk-grid"><div><svg viewBox="0 0 760 300" id="w-svg" role="img" aria-label="Topology: controller, 3 switches, 12 hosts"><g class="ctrl-link"><line x1="380" y1="52" x2="150" y2="128"/><line x1="380" y1="52" x2="380" y2="128"/><line x1="380" y1="52" x2="610" y2="128"/></g><rect class="node ctrl" id="w-c0" x="300" y="18" width="160" height="36" rx="8"/><text class="node-label" x="380" y="41" text-anchor="middle">c0 · Ryu (127.0.0.1:6653)</text><line class="link" id="w-l12" x1="184" y1="146" x2="346" y2="146"/><text class="link-x" id="w-l12-x" x="265.0" y="152" text-anchor="middle">✕</text><line class="w-hit" data-link="l12" x1="184" y1="146" x2="346" y2="146"><title>Click to fail or restore this link</title></line><line class="link" id="w-l23" x1="414" y1="146" x2="576" y2="146"/><text class="link-x" id="w-l23-x" x="495.0" y="152" text-anchor="middle">✕</text><line class="w-hit" data-link="l23" x1="414" y1="146" x2="576" y2="146"><title>Click to fail or restore this link</title></line><text class="port" x="188" y="140">eth5</text><text class="port" x="342" y="140" text-anchor="end">eth5</text><text class="port" x="418" y="140">eth6</text><text class="port" x="572" y="140" text-anchor="end">eth5</text><rect class="node switch" id="w-s1" x="116" y="128" width="68" height="36" rx="8"/><text class="node-label" x="150" y="151" text-anchor="middle">s1</text><line class="link" x1="132" y1="164" x2="75" y2="230"/><text class="port" x="97.5" y="188" text-anchor="middle">1</text><rect class="node host" id="w-h1" x="54" y="230" width="42" height="28" rx="6"/><text class="node-label" x="75" y="249" text-anchor="middle">h1</text><text class="port" x="75" y="274" text-anchor="middle">.1</text><line class="link" x1="144" y1="164" x2="125" y2="230"/><text class="port" x="128.5" y="188" text-anchor="middle">2</text><rect class="node host" id="w-h2" x="104" y="230" width="42" height="28" rx="6"/><text class="node-label" x="125" y="249" text-anchor="middle">h2</text><text class="port" x="125" y="274" text-anchor="middle">.2</text><line class="link" x1="156" y1="164" x2="175" y2="230"/><text class="port" x="171.5" y="188" text-anchor="middle">3</text><rect class="node host" id="w-h3" x="154" y="230" width="42" height="28" rx="6"/><text class="node-label" x="175" y="249" text-anchor="middle">h3</text><text class="port" x="175" y="274" text-anchor="middle">.3</text><line class="link" x1="168" y1="164" x2="225" y2="230"/><text class="port" x="202.5" y="188" text-anchor="middle">4</text><rect class="node host" id="w-h4" x="204" y="230" width="42" height="28" rx="6"/><text class="node-label" x="225" y="249" text-anchor="middle">h4</text><text class="port" x="225" y="274" text-anchor="middle">.4</text><rect class="node switch" id="w-s2" x="346" y="128" width="68" height="36" rx="8"/><text class="node-label" x="380" y="151" text-anchor="middle">s2</text><line class="link" x1="362" y1="164" x2="305" y2="230"/><text class="port" x="327.5" y="188" text-anchor="middle">1</text><rect class="node host" id="w-h5" x="284" y="230" width="42" height="28" rx="6"/><text class="node-label" x="305" y="249" text-anchor="middle">h5</text><text class="port" x="305" y="274" text-anchor="middle">.5</text><line class="link" x1="374" y1="164" x2="355" y2="230"/><text class="port" x="358.5" y="188" text-anchor="middle">2</text><rect class="node host" id="w-h6" x="334" y="230" width="42" height="28" rx="6"/><text class="node-label" x="355" y="249" text-anchor="middle">h6</text><text class="port" x="355" y="274" text-anchor="middle">.6</text><line class="link" x1="386" y1="164" x2="405" y2="230"/><text class="port" x="401.5" y="188" text-anchor="middle">3</text><rect class="node host" id="w-h7" x="384" y="230" width="42" height="28" rx="6"/><text class="node-label" x="405" y="249" text-anchor="middle">h7</text><text class="port" x="405" y="274" text-anchor="middle">.7</text><line class="link" x1="398" y1="164" x2="455" y2="230"/><text class="port" x="432.5" y="188" text-anchor="middle">4</text><rect class="node host" id="w-h8" x="434" y="230" width="42" height="28" rx="6"/><text class="node-label" x="455" y="249" text-anchor="middle">h8</text><text class="port" x="455" y="274" text-anchor="middle">.8</text><rect class="node switch" id="w-s3" x="576" y="128" width="68" height="36" rx="8"/><text class="node-label" x="610" y="151" text-anchor="middle">s3</text><line class="link" x1="592" y1="164" x2="535" y2="230"/><text class="port" x="557.5" y="188" text-anchor="middle">1</text><rect class="node host" id="w-h9" x="514" y="230" width="42" height="28" rx="6"/><text class="node-label" x="535" y="249" text-anchor="middle">h9</text><text class="port" x="535" y="274" text-anchor="middle">.9</text><line class="link" x1="604" y1="164" x2="585" y2="230"/><text class="port" x="588.5" y="188" text-anchor="middle">2</text><rect class="node host" id="w-h10" x="564" y="230" width="42" height="28" rx="6"/><text class="node-label" x="585" y="249" text-anchor="middle">h10</text><text class="port" x="585" y="274" text-anchor="middle">.10</text><line class="link" x1="616" y1="164" x2="635" y2="230"/><text class="port" x="631.5" y="188" text-anchor="middle">3</text><rect class="node host" id="w-h11" x="614" y="230" width="42" height="28" rx="6"/><text class="node-label" x="635" y="249" text-anchor="middle">h11</text><text class="port" x="635" y="274" text-anchor="middle">.11</text><line class="link" x1="628" y1="164" x2="685" y2="230"/><text class="port" x="662.5" y="188" text-anchor="middle">4</text><rect class="node host" id="w-h12" x="664" y="230" width="42" height="28" rx="6"/><text class="node-label" x="685" y="249" text-anchor="middle">h12</text><text class="port" x="685" y="274" text-anchor="middle">.12</text><text class="axis" x="380.0" y="294" text-anchor="middle">Hosts 10.0.0.1–12/24 · MAC 00:00:00:00:00:01–0c · OpenFlow 1.3 · numbers on links are switch ports</text><g id="w-layer"></g></svg><div class="walk-legend"><span><i style="background:var(--muted)"></i>ARP</span><span><i style="background:var(--s-proactive)"></i>ICMP data</span><span><i style="background:var(--s-reactive)"></i>Packet-In / Packet-Out</span><span><i style="background:var(--good)"></i>Flow-Mod (rule installed)</span><span><i style="background:var(--bad)"></i>dropped</span></div></div><div class="walk-side"><div class="walk-stats"><div class="walk-stat"><b id="w-pi">0</b><span>Packet-In</span></div><div class="walk-stat"><b id="w-fm">0</b><span>Flow-Mod</span></div><div class="walk-stat"><b id="w-rtt">—</b><span id="w-rtt-l">first-packet RTT</span></div></div><p class="walk-step" id="w-step" aria-live="polite"></p><ol class="walk-log" id="w-log"></ol></div></div><div class="walk-tables" id="w-tables"></div></section>
 
 <section><h2>Round-trip time of each ping</h2>
 <p class="sub">h1 → h8, 11 pings, first traffic of a fresh run. Log scale, because the reactive first ping is about 100× slower than every other reply.</p>
@@ -182,11 +196,12 @@ button.ghost{background:var(--surface);color:var(--ink);border:1px solid var(--r
   var W=JSON.parse(document.getElementById('walk-data').textContent);
   var layer=document.getElementById('w-layer'), NS='http://www.w3.org/2000/svg';
   var $=function(id){return document.getElementById(id)};
-  var SW={s1:[150,146],s2:[380,146],s3:[610,146]}, P={c0:[380,36]};
+  var SW={s1:[150,146],s2:[380,146],s3:[610,146]}, P={c0:[380,36],m12:[265,146],m23:[495,146]};
   for(var k in SW)P[k]=SW[k];
   for(var h=1;h<=12;h++){var sn=Math.floor((h-1)/4)+1;P['h'+h]=[SW['s'+sn][0]-75+((h-1)%4)*50,244];}
+  var LINK_NAME={l12:'s1–s2',l23:'s2–s3'};
   var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var run=0, speed=+document.getElementById('w-speed').value||1, st=null;
+  var run=0, speed=+$('w-speed').value||1, st=null, rules=[];
 
   function swOf(host){return 's'+(Math.floor((+host.slice(1)-1)/4)+1);}
   function portNode(sw,port){var n=+sw.slice(1);if(port<=4)return 'h'+((n-1)*4+port);
@@ -195,6 +210,9 @@ button.ghost{background:var(--surface);color:var(--ink);border:1px solid var(--r
     if(sw==='s2')return node==='s1'?5:6; return 5;}
   function proPort(sw,host){var hs=swOf(host);if(hs===sw)return (+host.slice(1)-1)%4+1;
     if(sw==='s2'&&hs==='s3')return 6; return 5;}
+  function linkOf(a,b){var x=[a,b].sort().join('');return x==='s1s2'?'l12':(x==='s2s3'?'l23':null);}
+  function linkDown(l){return !st.ignoreLinks&&$('w-'+l+'-down').checked;}
+  function anyDown(){return $('w-l12-down').checked||$('w-l23-down').checked;}
   function el(tag,attrs){var e=document.createElementNS(NS,tag);for(var a in attrs)e.setAttribute(a,attrs[a]);return e;}
   function wait(ms){var my=run;return new Promise(function(r){setTimeout(function(){r(my===run)},reduce?10:ms/speed)});}
 
@@ -220,6 +238,28 @@ button.ghost{background:var(--surface);color:var(--ink);border:1px solid var(--r
   function say(text){if(st.animate)$('w-step').textContent=text;}
   function counters(){$('w-pi').textContent=st.pi;$('w-fm').textContent=st.fm;}
 
+  // ---- policy rules chosen in the panel ----
+  function ruleLabel(r){return r.type==='pair'?'Block '+r.a+(r.both?' ↔ ':' → ')+r.b+' (host pair)':
+    'Block all traffic between '+LINK_NAME[r.link].replace('–',' and ');}
+  function ruleDetail(r){return r.type==='pair'?'priority-100 drop rule'+(r.both?'s':'')+' on s1, s2, s3':
+    (r.link==='l12'?'drop in_port=5 on s1 and in_port=5 on s2':'drop in_port=6 on s2 and in_port=5 on s3');}
+  function policyRows(){var t={s1:[],s2:[],s3:[]};rules.forEach(function(r){
+      if(r.type==='pair'){var q=[[r.a,r.b]];if(r.both)q.push([r.b,r.a]);
+        ['s1','s2','s3'].forEach(function(sw){q.forEach(function(x){t[sw].push({p:100,src:x[0],dst:x[1],a:'DROP',cls:'pol'});});});}
+      else{(r.link==='l12'?[['s1',5],['s2',5]]:[['s2',6],['s3',5]]).forEach(function(x){
+        t[x[0]].push({p:100,inp:x[1],a:'DROP',cls:'pol',link:r.link});});}});return t;}
+  function renderRules(){var ul=$('w-rules');ul.innerHTML='';
+    if(!rules.length){ul.innerHTML='<li class="none">No rules: everything is allowed.</li>';return;}
+    rules.forEach(function(r,i){var li=document.createElement('li');
+      li.innerHTML='<span><b>'+ruleLabel(r)+'</b><br><small>'+ruleDetail(r)+'</small></span>';
+      var b=document.createElement('button');b.type='button';b.className='ghost small';b.textContent='Remove (allow)';
+      b.addEventListener('click',function(){rules.splice(i,1);renderRules();reset();});li.appendChild(b);ul.appendChild(li);});}
+  function sameRule(a,b){return a.type===b.type&&(a.type==='link'?a.link===b.link:
+    ((a.a===b.a&&a.b===b.b)||(a.both&&b.both&&a.a===b.b&&a.b===b.a))&&a.both===b.both);}
+  function addRule(r){if(r.type==='pair'&&r.a===r.b){say('Pick two different hosts for the rule.');return;}
+    if(rules.some(function(x){return sameRule(x,r)})){say('That rule is already active.');return;}
+    rules.push(r);renderRules();reset();}
+
   function ruleText(r){var m=[];if(r.inp)m.push('in_port='+r.inp);if(r.src)m.push('src='+r.src);
     if(r.dst)m.push('dst='+(r.dst==='ff'?'ff:ff:ff:ff:ff:ff':r.dst));return m.join(', ')||'any (table-miss)';}
   function renderTables(hit){var html='';['s1','s2','s3'].forEach(function(sw){
@@ -228,23 +268,31 @@ button.ghost{background:var(--surface);color:var(--ink);border:1px solid var(--r
       rows.forEach(function(r){var c=(r.cls||'')+(hit&&hit.sw===sw&&hit.r===r?' hit':'');
         html+='<tr class="'+c+'"><td>'+r.p+'</td><td>'+ruleText(r)+'</td><td>'+r.a+'</td></tr>';});
       html+='</table></div></div>';});$('w-tables').innerHTML=html;}
+  function renderLinks(){['l12','l23'].forEach(function(l){var down=$('w-'+l+'-down').checked;
+    $('w-'+l).classList.toggle('down',down);$('w-'+l+'-x').classList.toggle('on',down);});}
   function startup(ctrl){var t={};['s1','s2','s3'].forEach(function(sw){
       if(ctrl==='reactive'){t[sw]=[{p:0,a:'CONTROLLER'}];return;}
       var rows=[];for(var h=1;h<=12;h++)rows.push({p:10,dst:'h'+h,a:'output:'+proPort(sw,'h'+h)});
       rows.push({p:1,dst:'ff',a:'FLOOD'});rows.push({p:0,a:'DROP'});t[sw]=rows;});return t;}
+  function withPolicies(t){var pr=policyRows();['s1','s2','s3'].forEach(function(sw){t[sw]=pr[sw].concat(t[sw]);});return t;}
   function match(sw,pkt,inp){var rows=st.tables[sw].slice().sort(function(a,b){return b.p-a.p});
     for(var i=0;i<rows.length;i++){var r=rows[i];if(r.inp&&r.inp!==inp)continue;if(r.src&&r.src!==pkt.src)continue;
       if(r.dst&&r.dst!==pkt.dst)continue;return r;}return null;}
+  function noteDrop(d){if(!st.lastDrop)st.lastDrop=d;}
 
   async function atSwitch(sw,inp,pkt){
     if(pkt.run!==run)return;
-    var r=match(sw,pkt,inp),outs=[];
+    var r=match(sw,pkt,inp),outs=[],flooding=false;
     if(st.animate){renderTables({sw:sw,r:r});}
     if(r.a==='DROP'){
+      var reason=r.p===100?(r.inp?'policy-link':'policy-pair'):'table-miss';
       if(st.animate){flash(sw,'bad');dropMark(sw,r.p===100?'DROP (prio 100)':'DROP');}
-      log(sw+': '+pkt.kind+' '+pkt.src+'→'+(pkt.dst==='ff'?'broadcast':pkt.dst)+' matched priority-'+r.p+' rule → DROPPED','drop');
-      say(r.p===100?'Dropped at '+sw+': the priority-100 policy rule (cookie 0xa108) beats the forwarding rules.':'Dropped at '+sw+' by the table-miss rule.');
-      st.dropped=true;if(st.animate)await wait(900);return;}
+      log(sw+': '+pkt.kind+' '+pkt.src+'→'+(pkt.dst==='ff'?'broadcast':pkt.dst)+' matched priority-'+r.p+' rule ['+ruleText(r)+'] → DROPPED','drop');
+      say(reason==='policy-pair'?'Dropped at '+sw+': a priority-100 host-pair policy rule beats the forwarding rules.':
+        reason==='policy-link'?'Dropped at '+sw+': the priority-100 rule drops everything arriving from the blocked switch link.':
+        'Dropped at '+sw+' by the table-miss rule.');
+      noteDrop({reason:reason,sw:sw,kind:pkt.kind,src:pkt.src,dst:pkt.dst,link:r.link});
+      if(st.animate)await wait(900);return;}
     if(r.a==='CONTROLLER'){
       st.pi++;counters();
       say(sw+' has no matching rule → Packet-In to the controller.');
@@ -259,65 +307,94 @@ button.ghost{background:var(--surface);color:var(--ink);border:1px solid var(--r
         if(st.animate){await move('c0',sw,'fm','FLOW_MOD');if(pkt.run!==run)return;flash(sw,'good');renderTables({sw:sw,r:nr});}
         outs=[out];}
       else{say('Destination unknown → controller tells '+sw+' to FLOOD (no rule installed).');
-        if(st.animate)await move('c0',sw,'ctrl','PACKET_OUT');
+        if(st.animate)await move('c0',sw,'ctrl','PACKET_OUT');flooding=true;
         outs=[1,2,3,4,5,6].filter(function(p){return p!==inp&&(p<=5||sw==='s2')});}
-    }else if(r.a==='FLOOD'){outs=[1,2,3,4,5,6].filter(function(p){return p!==inp&&(p<=5||sw==='s2')});
+    }else if(r.a==='FLOOD'){flooding=true;outs=[1,2,3,4,5,6].filter(function(p){return p!==inp&&(p<=5||sw==='s2')});
       say(sw+': broadcast matches the priority-1 FLOOD rule — no controller needed.');}
     else{outs=[+r.a.split(':')[1]];
       if(st.animate&&!r.cls)say(sw+': matched a rule already in the switch → forwarded, no controller.');}
     if(st.animate)await wait(250);
-    await Promise.all(outs.map(async function(port){var nxt=portNode(sw,port);
+    await Promise.all(outs.map(async function(port){var nxt=portNode(sw,port),l=nxt[0]==='s'?linkOf(sw,nxt):null;
+      if(l&&linkDown(l)){
+        if(flooding){log(sw+': port '+port+' is down (link '+LINK_NAME[l]+'), flood skips it');return;}
+        if(st.animate){await move(sw,'m'+l.slice(1),pkt.cls,'');if(pkt.run!==run)return;dropMark('m'+l.slice(1),'LINK DOWN');}
+        log(sw+': '+pkt.kind+' '+pkt.src+'→'+pkt.dst+' sent to port '+port+', but link '+LINK_NAME[l]+' is down → LOST','drop');
+        say('Lost: link '+LINK_NAME[l]+' is down and this line topology has no other path.');
+        noteDrop({reason:'link-down',sw:sw,kind:pkt.kind,src:pkt.src,dst:pkt.dst,link:l});
+        if(st.animate)await wait(900);return;}
       if(st.animate)await move(sw,nxt,pkt.cls,'');
       if(pkt.run!==run)return;
-      if(nxt[0]==='h'){if(nxt===pkt.dst){pkt.ok=true;if(st.animate)flash(nxt,'good');}return;}
+      if(nxt[0]==='h'){pkt.reached[nxt]=true;if(nxt===pkt.dst){pkt.ok=true;if(st.animate)flash(nxt,'good');}return;}
       await atSwitch(nxt,nodePort(nxt,sw),pkt);}));
   }
-  async function send(src,dst,kind,cls){
-    var pkt={src:src,dst:dst,kind:kind,cls:cls,ok:false,run:run};
+  async function send(src,dst,kind,cls,target){
+    var pkt={src:src,dst:dst,kind:kind,cls:cls,ok:false,run:run,reached:{}};
     if(st.animate){say(kind+': '+src+' → '+(dst==='ff'?'everyone (broadcast)':dst));log('— '+kind+' '+src+' → '+(dst==='ff'?'broadcast':dst));
       await move(src,swOf(src),cls,kind.split(' ')[0]);}
-    await atSwitch(swOf(src),nodePort(swOf(src),src),pkt);return pkt.ok||dst==='ff';}
+    await atSwitch(swOf(src),nodePort(swOf(src),src),pkt);
+    var ok=dst==='ff'?!!pkt.reached[target]:pkt.ok;
+    if(!ok)noteDrop({reason:'unreached',kind:kind,src:src,dst:target||dst});
+    return ok;}
   async function exchange(a,b,withArp){
     var my=run;
-    if(withArp){if(!await send(a,'ff','ARP request','arp')||my!==run)return false;
+    if(withArp){if(!await send(a,'ff','ARP request','arp',b)||my!==run)return false;
       if(!await send(b,a,'ARP reply','arp')||my!==run)return false;}
     if(!await send(a,b,'ICMP request','data')||my!==run)return false;
     return await send(b,a,'ICMP reply','data');}
 
-  function reset(){run++;st={tables:startup($('w-ctrl').value),mac:{s1:{},s2:{},s3:{}},pi:0,fm:0,animate:true};
+  function policyKey(){if(anyDown())return null;if(!rules.length)return 'allow';
+    var r=rules[0];if(rules.length===1&&r.type==='pair'&&r.both&&[r.a,r.b].sort().join()==='h1,h8')return 'block';return null;}
+
+  function reset(){run++;st={tables:withPolicies(startup($('w-ctrl').value)),mac:{s1:{},s2:{},s3:{}},pi:0,fm:0,animate:true,lastDrop:null};
     layer.innerHTML='';$('w-log').innerHTML='';counters();$('w-rtt').textContent='—';$('w-rtt-l').textContent='first-packet RTT';
-    if($('w-pol').value==='block')['s1','s2','s3'].forEach(function(sw){
-      st.tables[sw].push({p:100,src:'h1',dst:'h8',a:'DROP',cls:'pol'},{p:100,src:'h8',dst:'h1',a:'DROP',cls:'pol'});});
-    say('Choose a scenario and press Play.');renderTables();}
+    renderLinks();say('Choose a scenario and press Play.');renderTables();}
 
   async function play(){
-    reset();var my=run,c=$('w-ctrl').value,pol=$('w-pol').value,pair=[$('w-src').value,$('w-dst').value],first=$('w-phase').value==='first';
+    reset();var my=run,c=$('w-ctrl').value,pair=[$('w-src').value,$('w-dst').value],first=$('w-phase').value==='first';
     if(pair[0]===pair[1]){say('Pick two different hosts.');return;}
-    var policyPair=(pair[0]==='h1'&&pair[1]==='h8')||(pair[0]==='h8'&&pair[1]==='h1'),saved=null;
-    if(!first){st.animate=false;
-      if(pol==='block'&&policyPair){saved=st.tables;st.tables=startup(c);}   // this pair talked before the block
+    if(!first){   // the pair talked before the rules / link failures were applied
+      st.animate=false;st.ignoreLinks=true;st.tables=startup(c);
       await exchange(pair[0],pair[1],true);
-      if(saved){['s1','s2','s3'].forEach(function(sw){saved[sw]=saved[sw].filter(function(r){return r.cls==='pol'}).concat(st.tables[sw]);});st.tables=saved;}
-      st.tables.s1.concat(st.tables.s2,st.tables.s3).forEach(function(r){if(r.cls==='new')delete r.cls;});
+      st.ignoreLinks=false;st.tables=withPolicies(st.tables);st.lastDrop=null;
+      ['s1','s2','s3'].forEach(function(sw){st.tables[sw].forEach(function(r){if(r.cls==='new')delete r.cls;});});
       st.pi=0;st.fm=0;st.animate=true;counters();renderTables();
-      say(c==='reactive'?'Rules from the first exchange are already in the switches (ARP also cached).':'ARP already cached; rules are pre-installed.');
-      await wait(1200);}
+      say((c==='reactive'?'Rules learned before the change are already in the switches':'Rules are pre-installed')+
+        ' and ARP is cached'+(rules.length||anyDown()?'; now the current rules and link states apply.':'.'));
+      await wait(1400);}
     if(my!==run)return;
     var ok=await exchange(pair[0],pair[1],first);
     if(my!==run)return;
     renderTables();
-    var key=c+'|'+pol+'|'+pair.join('-')+'|'+(first?'first':'next'),m=W.measured[key];
+    var pk=policyKey(),m=pk&&W.measured[c+'|'+pk+'|'+pair.join('-')+'|'+(first?'first':'next')];
     if(m){$('w-rtt').textContent=m.v;$('w-rtt-l').textContent=m.l;}
-    else{$('w-rtt').textContent=ok?'delivered':'blocked';$('w-rtt-l').textContent='not separately measured';}
-    var msg=ok?'Delivered. Controller messages in this replay: '+st.pi+' Packet-In, '+st.fm+' Flow-Mod.':
-      'Not delivered — the policy drop rule stopped it.'+(first&&policyPair?' (Even the ARP reply '+pair[1]+'→'+pair[0]+' is dropped, so the ping fails before any ICMP is sent.)':'');
-    if(ok&&pol==='block'&&!policyPair)msg+=' The policy only blocks h1↔h8, so this pair is not affected.';
+    else{$('w-rtt').textContent=ok?'delivered':'not delivered';$('w-rtt-l').textContent='not separately measured';}
+    var msg;
+    if(ok){msg='Delivered. Controller messages in this replay: '+st.pi+' Packet-In, '+st.fm+' Flow-Mod.';
+      if(rules.length||anyDown())msg+=' The active rules and link failures do not affect this path.';}
+    else{var d=st.lastDrop||{},what=(d.kind||'packet')+' '+d.src+'→'+d.dst;
+      msg=d.reason==='policy-pair'?'Not delivered — the '+what+' was dropped at '+d.sw+' by a priority-100 host-pair rule.':
+        d.reason==='policy-link'?'Not delivered — the '+what+' was dropped at '+d.sw+' by the rule blocking the '+LINK_NAME[d.link]+' link.':
+        d.reason==='link-down'?'Not delivered — the '+what+' was lost on the failed '+LINK_NAME[d.link]+' link; this line topology has no backup path'+
+          (!first?(c==='reactive'?', and the learned rule still points to the dead port':', and the pre-installed route still points to the dead port'):'')+'.':
+        d.reason==='table-miss'?'Not delivered — the '+what+' hit the table-miss drop rule at '+d.sw+'.':
+        'Not delivered — the '+what+' never arrived'+(anyDown()?' (a failed link cut the network in two)':'')+', so the ping fails.';
+      if(first&&d.kind&&d.kind.indexOf('ARP')===0)msg+=' Without ARP, no ICMP packet is even sent.';}
     if(m&&m.note)msg+=' '+m.note;
     say(msg);}
 
+  // ---- controls ----
   $('w-play').addEventListener('click',play);$('w-reset').addEventListener('click',reset);
   $('w-speed').addEventListener('change',function(){speed=+this.value;});
-  ['w-ctrl','w-pol','w-src','w-dst','w-phase'].forEach(function(id){$(id).addEventListener('change',reset);});
-  reset();
+  ['w-ctrl','w-src','w-dst','w-phase','w-l12-down','w-l23-down'].forEach(function(id){$(id).addEventListener('change',reset);});
+  document.querySelectorAll('#w-svg .w-hit').forEach(function(line){line.addEventListener('click',function(){
+    var cb=$('w-'+line.getAttribute('data-link')+'-down');cb.checked=!cb.checked;reset();});});
+  $('w-rtype').addEventListener('change',function(){var pair=this.value==='pair';
+    $('w-rpair').hidden=!pair;$('w-rlink').hidden=pair;});
+  $('w-radd').addEventListener('click',function(){
+    addRule($('w-rtype').value==='pair'?{type:'pair',a:$('w-ra').value,b:$('w-rb').value,both:$('w-rboth').checked}:
+      {type:'link',link:$('w-rl').value});});
+  $('w-rpreset').addEventListener('click',function(){rules=[{type:'pair',a:'h1',b:'h8',both:true}];renderRules();reset();});
+  $('w-rclear').addEventListener('click',function(){rules=[];renderRules();reset();});
+  renderRules();reset();
 })();
 </script></body></html>

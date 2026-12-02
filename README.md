@@ -277,11 +277,22 @@ comparison table, and a flow-table viewer. It needs only the standard library
 (Python 3.8+), and the page works offline.
 
 Its **Packet walkthrough** section animates packets on the topology: choose the
-controller, the policy (allow/block), any source and destination host (h1–h12) and first or next packet,
+controller, any source and destination host (h1–h12) and first or next packet,
 then press Play. It shows Packet-In and Flow-Mod messages travelling to and from
 the controller, rules appearing in each switch's flow table, and packets being
-dropped by the priority-100 policy rule. It is a replay that follows the
-controllers' logic; the timings and message counts shown are the recorded ones.
+dropped by priority-100 policy rules.
+
+In the same section you can build what-if scenarios for both controllers:
+
+- **Policy rules:** block any host pair (one way or both ways, e.g. h5 ↔ h8) or
+  all traffic between two switches (s1 ↔ s2, s2 ↔ s3); remove a rule to allow
+  the traffic again. "Recorded experiment" restores the h1 ↔ h8 block.
+- **Link failures:** take the s1–s2 or s2–s3 link down with the checkboxes or by
+  clicking the link in the topology.
+
+This is a simulation of the controllers' logic. Measured RTTs and message counts
+appear when a scenario matches the recorded experiment; the deployed
+`policy.txt` still blocks only h1 ↔ h8.
 
 ```bash
 python3 dashboard.py              # writes dashboard.html; open it in a browser
