@@ -582,7 +582,7 @@ button.ghost{background:var(--surface);color:var(--ink);border:1px solid var(--r
 .walk-stat b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
 .walk-stat span{font-size:12px;color:var(--ink2)}
 .walk-step{min-height:44px;margin:0 0 8px;font-size:14px;border-left:3px solid var(--base);padding:4px 10px}
-.walk-log{margin:0;padding:0 0 0 20px;max-height:230px;overflow:auto;font:12px/1.5 ui-monospace,Consolas,monospace;color:var(--ink2)}
+.walk-log{margin:0;padding:0 0 0 30px;max-height:230px;overflow:auto;font:12px/1.5 ui-monospace,Consolas,monospace;color:var(--ink2)}
 .walk-log li.pi{color:var(--s-reactive)}.walk-log li.fm{color:var(--good)}.walk-log li.drop{color:var(--bad);font-weight:600}
 .walk-tables{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}
 @media (max-width:860px){.walk-tables{grid-template-columns:1fr}}
@@ -720,10 +720,12 @@ WALK_JS = r"""
     say('Choose a scenario and press Play.');renderTables();}
 
   async function play(){
-    reset();var my=run,c=$('w-ctrl').value,pol=$('w-pol').value,pair=$('w-pair').value.split('-'),first=$('w-phase').value==='first';
-    if(!first){st.animate=false;var learnA=pair[0];
-      if(pol==='block'&&pair[0]==='h1'){var saved=st.tables;st.tables=startup(c);}   // traffic before the block
-      await exchange(learnA,pair[1],true);
+    reset();var my=run,c=$('w-ctrl').value,pol=$('w-pol').value,pair=[$('w-src').value,$('w-dst').value],first=$('w-phase').value==='first';
+    if(pair[0]===pair[1]){say('Pick two different hosts.');return;}
+    var policyPair=(pair[0]==='h1'&&pair[1]==='h8')||(pair[0]==='h8'&&pair[1]==='h1'),saved=null;
+    if(!first){st.animate=false;
+      if(pol==='block'&&policyPair){saved=st.tables;st.tables=startup(c);}   // this pair talked before the block
+      await exchange(pair[0],pair[1],true);
       if(saved){['s1','s2','s3'].forEach(function(sw){saved[sw]=saved[sw].filter(function(r){return r.cls==='pol'}).concat(st.tables[sw]);});st.tables=saved;}
       st.tables.s1.concat(st.tables.s2,st.tables.s3).forEach(function(r){if(r.cls==='new')delete r.cls;});
       st.pi=0;st.fm=0;st.animate=true;counters();renderTables();
@@ -737,13 +739,14 @@ WALK_JS = r"""
     if(m){$('w-rtt').textContent=m.v;$('w-rtt-l').textContent=m.l;}
     else{$('w-rtt').textContent=ok?'delivered':'blocked';$('w-rtt-l').textContent='not separately measured';}
     var msg=ok?'Delivered. Controller messages in this replay: '+st.pi+' Packet-In, '+st.fm+' Flow-Mod.':
-      'Not delivered — the policy drop rule stopped it.'+(first&&pair[0]==='h1'?' (Even the ARP reply h8→h1 is dropped, so the ping fails before any ICMP is sent.)':'');
+      'Not delivered — the policy drop rule stopped it.'+(first&&policyPair?' (Even the ARP reply '+pair[1]+'→'+pair[0]+' is dropped, so the ping fails before any ICMP is sent.)':'');
+    if(ok&&pol==='block'&&!policyPair)msg+=' The policy only blocks h1↔h8, so this pair is not affected.';
     if(m&&m.note)msg+=' '+m.note;
     say(msg);}
 
   $('w-play').addEventListener('click',play);$('w-reset').addEventListener('click',reset);
   $('w-speed').addEventListener('change',function(){speed=+this.value;});
-  ['w-ctrl','w-pol','w-pair','w-phase'].forEach(function(id){$(id).addEventListener('change',reset);});
+  ['w-ctrl','w-pol','w-src','w-dst','w-phase'].forEach(function(id){$(id).addEventListener('change',reset);});
   reset();
 })();
 """
@@ -783,8 +786,12 @@ def walk_section(data, summary):
         '<label>Controller<select id="w-ctrl"><option value="reactive">Reactive</option>'
         '<option value="proactive">Proactive</option></select></label>'
         '<label>Policy<select id="w-pol"><option value="allow">allow</option><option value="block">block</option></select></label>'
-        '<label>Traffic<select id="w-pair"><option value="h1-h8">h1 → h8</option>'
-        '<option value="h2-h8">h2 → h8 (control)</option></select></label>'
+        '<label>From<select id="w-src">' + ''.join(
+            '<option value="h{0}"{1}>h{0}</option>'.format(h, ' selected' if h == 1 else '') for h in range(1, 13)) +
+        '</select></label>'
+        '<label>To<select id="w-dst">' + ''.join(
+            '<option value="h{0}"{1}>h{0}</option>'.format(h, ' selected' if h == 8 else '') for h in range(1, 13)) +
+        '</select></label>'
         '<label>Packet<select id="w-phase"><option value="first">first packet (with ARP)</option>'
         '<option value="next">next packet (rules learned)</option></select></label>'
         '<label>Speed<select id="w-speed"><option value="0.8">slow</option><option value="1.6" selected>normal</option>'
