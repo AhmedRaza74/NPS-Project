@@ -1,4 +1,7 @@
 import importlib.util
+import re
+import shutil
+import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -56,6 +59,17 @@ class TrialTests(unittest.TestCase):
         patcher = patch.object(dashboard, 'RESULTS', self.results)
         patcher.start()
         self.addCleanup(patcher.stop)
+
+    def assertScriptsParse(self, page):
+        """The page JavaScript must at least parse; uses Node.js when it is installed."""
+        node = shutil.which('node')
+        if not node:
+            return
+        script = re.findall(r'<script>(.*?)</script>', page, re.S)[-1]
+        path = self.results / 'page.js'
+        path.write_text(script, encoding='utf-8')
+        result = subprocess.run([node, '--check', str(path)], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def make_trial(self, controller, before, after):
         folder = self.results / 'linux_{}_trial01'.format(controller)
@@ -117,6 +131,7 @@ class TrialTests(unittest.TestCase):
         self.assertIn('id="w-layer"', page)
         for control in ('w-rules', 'w-radd', 'w-l12-down', 'w-l23-down', 'w-src', 'w-dst'):
             self.assertIn('id="{}"'.format(control), page)
+        self.assertScriptsParse(page)
         measured = dashboard.walk_measured(data, summary)
         self.assertEqual(measured['reactive|allow|h1-h8|first']['v'], '58.1 ms')
         self.assertEqual(measured['reactive|block|h1-h8|next']['v'], '100% loss')

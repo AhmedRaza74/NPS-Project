@@ -612,7 +612,18 @@ button.ghost{background:var(--surface);color:var(--ink);border:1px solid var(--r
 .walk-conds h3{font-size:13px;margin:0 0 6px}
 .walk-conds label.check{display:flex;gap:6px;align-items:center;font-size:14px;margin:4px 0}
 .walk-conds .small{font-size:12px;margin:4px 0 0}
-.walk-rules{list-style:none;margin:0 0 8px;padding:0}
+.walk-rules{list-style:none;margin:0 0 8px;padding:0;max-height:180px;overflow:auto}
+.walk-matrix{grid-column:1/-1}.walk-matrix summary{font-size:13px;color:var(--ink2);cursor:pointer;margin-bottom:6px}
+.matrix-wrap{overflow-x:auto}
+.matrix-wrap table{border-collapse:collapse;width:auto;font-size:12px}
+.matrix-wrap th,.matrix-wrap td{padding:1px;border:0;text-align:center}
+.matrix-wrap th.corner{font-weight:400;color:var(--muted);font-size:11px;padding-right:4px}
+.matrix-wrap button.hdr{font:inherit;font-weight:600;background:none;border:0;color:var(--ink);cursor:pointer;padding:2px 4px;border-radius:4px}
+.matrix-wrap button.hdr:hover{background:var(--code)}
+.matrix-wrap button.cell{width:26px;height:22px;border:1px solid var(--ring);border-radius:4px;background:var(--good-bg);cursor:pointer;color:var(--bad);font-weight:700;padding:0}
+.matrix-wrap button.cell.on{background:var(--bad-bg);border-color:var(--bad)}
+.matrix-wrap button.cell:hover{outline:2px solid var(--ink2)}
+.matrix-wrap td.self{background:var(--code);border-radius:4px}
 .walk-rules li{display:flex;justify-content:space-between;gap:8px;align-items:center;border:1px solid var(--ring);border-radius:8px;padding:6px 8px;margin-bottom:6px;font-size:13px}
 .walk-rules li b{color:var(--bad)}.walk-rules li small{color:var(--ink2)}.walk-rules li.none{color:var(--ink2)}
 .walk-add{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px;font-size:13px}
@@ -620,6 +631,9 @@ button.ghost{background:var(--surface);color:var(--ink);border:1px solid var(--r
 button.small{padding:4px 10px;font-size:12px}
 #w-svg .link.down{stroke:var(--bad);stroke-width:3;stroke-dasharray:6 4}
 #w-svg .link-x{fill:var(--bad);font-size:16px;font-weight:700;display:none}#w-svg .link-x.on{display:block}
+#w-svg .node.blocked{stroke:var(--bad);stroke-width:2.5;stroke-dasharray:4 3}
+#w-svg .link.blocked{stroke:var(--bad);stroke-width:3}
+#w-svg .w-mark{fill:var(--bad);font-size:11px;font-weight:700}
 #w-svg .w-hit{stroke:transparent;stroke-width:16;cursor:pointer}
 .walk-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--ink2);margin-top:6px}
 .walk-legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
@@ -682,17 +696,61 @@ WALK_JS = r"""
         ['s1','s2','s3'].forEach(function(sw){q.forEach(function(x){t[sw].push({p:100,src:x[0],dst:x[1],a:'DROP',cls:'pol'});});});}
       else{(r.link==='l12'?[['s1',5],['s2',5]]:[['s2',6],['s3',5]]).forEach(function(x){
         t[x[0]].push({p:100,inp:x[1],a:'DROP',cls:'pol',link:r.link});});}});return t;}
-  function renderRules(){var ul=$('w-rules');ul.innerHTML='';
+  function normalize(){   // one entry per host pair: merge duplicates, and both directions into one ↔ rule
+    var dir={},order=[],links=[],out=[],used={},seen={};
+    rules.forEach(function(r){if(r.type!=='pair'){links.push(r);return;}
+      [[r.a,r.b]].concat(r.both?[[r.b,r.a]]:[]).forEach(function(q){var k=q[0]+'>'+q[1];if(!dir[k]){dir[k]=q;order.push(k);}});});
+    order.forEach(function(k){if(used[k])return;var q=dir[k],rk=q[1]+'>'+q[0];used[k]=true;
+      if(dir[rk])used[rk]=true;out.push({type:'pair',a:q[0],b:q[1],both:!!dir[rk]});});
+    links.forEach(function(l){if(!seen[l.link]){seen[l.link]=1;out.push(l);}});
+    rules=out;}
+  function renderRules(){normalize();var ul=$('w-rules');ul.innerHTML='';renderMatrix();
+    $('w-rcount').textContent=rules.length?'('+rules.length+')':'';
     if(!rules.length){ul.innerHTML='<li class="none">No rules: everything is allowed.</li>';return;}
     rules.forEach(function(r,i){var li=document.createElement('li');
       li.innerHTML='<span><b>'+ruleLabel(r)+'</b><br><small>'+ruleDetail(r)+'</small></span>';
       var b=document.createElement('button');b.type='button';b.className='ghost small';b.textContent='Remove (allow)';
       b.addEventListener('click',function(){rules.splice(i,1);renderRules();reset();});li.appendChild(b);ul.appendChild(li);});}
-  function sameRule(a,b){return a.type===b.type&&(a.type==='link'?a.link===b.link:
-    ((a.a===b.a&&a.b===b.b)||(a.both&&b.both&&a.a===b.b&&a.b===b.a))&&a.both===b.both);}
+  function covers(r,a,b){return r.type==='pair'&&((r.a===a&&r.b===b)||(r.both&&r.a===b&&r.b===a));}
+  function isBlocked(a,b){return rules.some(function(r){return covers(r,a,b)});}
+  function setBlocked(a,b,on){
+    if(on){if(!isBlocked(a,b))rules.push({type:'pair',a:a,b:b,both:false});return;}
+    var keep=[];rules.forEach(function(r){
+      if(!covers(r,a,b)){keep.push(r);return;}
+      if(r.both)keep.push({type:'pair',a:b,b:a,both:false});});   // keep the other direction
+    rules=keep;}
+  function hostList(){var l=[];for(var i=1;i<=12;i++)l.push('h'+i);return l;}
+  function renderMatrix(){var H=hostList(),html='<table><tr><th class="corner">from ↓ to →</th>';
+    H.forEach(function(d){html+='<th><button type="button" class="hdr" data-col="'+d+'" title="Block or allow all traffic TO '+d+'">'+d+'</button></th>';});
+    html+='</tr>';
+    H.forEach(function(a){html+='<tr><th><button type="button" class="hdr" data-row="'+a+'" title="Block or allow all traffic FROM '+a+'">'+a+'</button></th>';
+      H.forEach(function(b){
+        if(a===b){html+='<td class="self"></td>';return;}
+        var on=isBlocked(a,b);
+        html+='<td><button type="button" class="cell'+(on?' on':'')+'" data-a="'+a+'" data-b="'+b+'" aria-pressed="'+on+'" title="'+a+' → '+b+': '+(on?'blocked':'allowed')+'">'+(on?'✕':'')+'</button></td>';});
+      html+='</tr>';});
+    $('w-matrix').innerHTML=html+'</table>';}
+  function matrixClick(e){var t=e.target.closest('button');if(!t)return;var H=hostList(),last=null;
+    if(t.dataset.a){var on=!isBlocked(t.dataset.a,t.dataset.b);setBlocked(t.dataset.a,t.dataset.b,on);last=[t.dataset.a,t.dataset.b,on];}
+    else if(t.dataset.row||t.dataset.col){var x=t.dataset.row||t.dataset.col,isRow=!!t.dataset.row,
+        pairs=H.filter(function(h){return h!==x}).map(function(h){return isRow?[x,h]:[h,x]}),
+        all=pairs.every(function(q){return isBlocked(q[0],q[1])});
+      pairs.forEach(function(q){setBlocked(q[0],q[1],!all)});
+      last=null;say((all?'Allowed':'Blocked')+' all traffic '+(isRow?'from ':'to ')+x+'.');}
+    else return;
+    renderRules();
+    if(last){$('w-src').value=last[0];$('w-dst').value=last[1];}
+    reset();
+    if(last)say(last[0]+' → '+last[1]+(last[2]?' blocked':' allowed')+'. Traffic set to '+last[0]+' → '+last[1]+' — press Play.');}
   function addRule(r){if(r.type==='pair'&&r.a===r.b){say('Pick two different hosts for the rule.');return;}
-    if(rules.some(function(x){return sameRule(x,r)})){say('That rule is already active.');return;}
-    rules.push(r);renderRules();reset();}
+    var already=r.type==='link'?rules.some(function(x){return x.type==='link'&&x.link===r.link}):
+      [[r.a,r.b]].concat(r.both?[[r.b,r.a]]:[]).every(function(q){return isBlocked(q[0],q[1])});
+    if(already){say('That traffic is already blocked by an active rule.');return;}
+    rules.push(r);renderRules();
+    if(r.type==='pair'){$('w-src').value=r.a;$('w-dst').value=r.b;}
+    reset();
+    say(r.type==='pair'?'Rule added. Traffic set to '+r.a+' → '+r.b+' — press Play to see it blocked (or change From / To above).':
+      'Rule added. Pick hosts on both sides of '+LINK_NAME[r.link]+' in From / To and press Play.');}
 
   function ruleText(r){var m=[];if(r.inp)m.push('in_port='+r.inp);if(r.src)m.push('src='+r.src);
     if(r.dst)m.push('dst='+(r.dst==='ff'?'ff:ff:ff:ff:ff:ff':r.dst));return m.join(', ')||'any (table-miss)';}
@@ -702,6 +760,19 @@ WALK_JS = r"""
       rows.forEach(function(r){var c=(r.cls||'')+(hit&&hit.sw===sw&&hit.r===r?' hit':'');
         html+='<tr class="'+c+'"><td>'+r.p+'</td><td>'+ruleText(r)+'</td><td>'+r.a+'</td></tr>';});
       html+='</table></div></div>';});$('w-tables').innerHTML=html;}
+  function pairBlocked(a,b){return rules.some(function(r){return r.type==='pair'&&
+    ((r.a===a&&r.b===b)||(r.a===b&&r.b===a));});}
+  function renderMarks(){
+    for(var h=1;h<=12;h++){var n=$('w-h'+h);if(n)n.classList.remove('blocked');}
+    ['l12','l23'].forEach(function(l){$('w-'+l).classList.remove('blocked');});
+    rules.forEach(function(r){
+      if(r.type==='pair'){$('w-'+r.a).classList.add('blocked');$('w-'+r.b).classList.add('blocked');}
+      else{$('w-'+r.link).classList.add('blocked');var m=P['m'+r.link.slice(1)],t=el('text',{'class':'w-mark',x:m[0],y:m[1]-10,'text-anchor':'middle'});
+        t.textContent='BLOCKED';layer.appendChild(t);}});
+    var pairs=rules.filter(function(r){return r.type==='pair'});
+    if(pairs.length){var t2=el('text',{'class':'w-mark',x:10,y:24});
+      t2.textContent=pairs.length<=3?'Blocked: '+pairs.map(function(r){return r.a+(r.both?'↔':'→')+r.b}).join(', '):
+        'Blocked: '+pairs.length+' host-pair rules (see matrix)';layer.appendChild(t2);}}
   function renderLinks(){['l12','l23'].forEach(function(l){var down=$('w-'+l+'-down').checked;
     $('w-'+l).classList.toggle('down',down);$('w-'+l+'-x').classList.toggle('on',down);});}
   function startup(ctrl){var t={};['s1','s2','s3'].forEach(function(sw){
@@ -725,7 +796,7 @@ WALK_JS = r"""
       say(reason==='policy-pair'?'Dropped at '+sw+': a priority-100 host-pair policy rule beats the forwarding rules.':
         reason==='policy-link'?'Dropped at '+sw+': the priority-100 rule drops everything arriving from the blocked switch link.':
         'Dropped at '+sw+' by the table-miss rule.');
-      noteDrop({reason:reason,sw:sw,kind:pkt.kind,src:pkt.src,dst:pkt.dst,link:r.link});
+      noteDrop({reason:reason,sw:sw,kind:pkt.kind,src:pkt.src,dst:pkt.dst==='ff'?'broadcast':pkt.dst,link:r.link});
       if(st.animate)await wait(900);return;}
     if(r.a==='CONTROLLER'){
       st.pi++;counters();
@@ -754,7 +825,7 @@ WALK_JS = r"""
         if(st.animate){await move(sw,'m'+l.slice(1),pkt.cls,'');if(pkt.run!==run)return;dropMark('m'+l.slice(1),'LINK DOWN');}
         log(sw+': '+pkt.kind+' '+pkt.src+'→'+pkt.dst+' sent to port '+port+', but link '+LINK_NAME[l]+' is down → LOST','drop');
         say('Lost: link '+LINK_NAME[l]+' is down and this line topology has no other path.');
-        noteDrop({reason:'link-down',sw:sw,kind:pkt.kind,src:pkt.src,dst:pkt.dst,link:l});
+        noteDrop({reason:'link-down',sw:sw,kind:pkt.kind,src:pkt.src,dst:pkt.dst==='ff'?'broadcast':pkt.dst,link:l});
         if(st.animate)await wait(900);return;}
       if(st.animate)await move(sw,nxt,pkt.cls,'');
       if(pkt.run!==run)return;
@@ -767,6 +838,10 @@ WALK_JS = r"""
       await move(src,swOf(src),cls,kind.split(' ')[0]);}
     await atSwitch(swOf(src),nodePort(swOf(src),src),pkt);
     var ok=dst==='ff'?!!pkt.reached[target]:pkt.ok;
+    if(ok&&dst==='ff'&&pairBlocked(src,target)){
+      log('note: the ARP request is a broadcast (dst ff:ff:ff:ff:ff:ff), so the '+src+'/'+target+' rule (which matches the MAC address of '+target+') does not stop it');
+      say('The ARP request reaches '+target+' because it is a broadcast — the block rule matches the MAC address of '+target+', not broadcasts. Watch the reply.');
+      if(st.animate)await wait(1600);}
     if(!ok)noteDrop({reason:'unreached',kind:kind,src:src,dst:target||dst});
     return ok;}
   async function exchange(a,b,withArp){
@@ -781,7 +856,7 @@ WALK_JS = r"""
 
   function reset(){run++;st={tables:withPolicies(startup($('w-ctrl').value)),mac:{s1:{},s2:{},s3:{}},pi:0,fm:0,animate:true,lastDrop:null};
     layer.innerHTML='';$('w-log').innerHTML='';counters();$('w-rtt').textContent='—';$('w-rtt-l').textContent='first-packet RTT';
-    renderLinks();say('Choose a scenario and press Play.');renderTables();}
+    renderLinks();renderMarks();say('Choose a scenario and press Play.');renderTables();}
 
   async function play(){
     reset();var my=run,c=$('w-ctrl').value,pair=[$('w-src').value,$('w-dst').value],first=$('w-phase').value==='first';
@@ -829,6 +904,7 @@ WALK_JS = r"""
       {type:'link',link:$('w-rl').value});});
   $('w-rpreset').addEventListener('click',function(){rules=[{type:'pair',a:'h1',b:'h8',both:true}];renderRules();reset();});
   $('w-rclear').addEventListener('click',function(){rules=[];renderRules();reset();});
+  $('w-matrix').addEventListener('click',matrixClick);
   renderRules();reset();
 })();
 """
@@ -867,10 +943,10 @@ def walk_section(data, summary):
         '<div class="walk-controls">'
         '<label>Controller<select id="w-ctrl"><option value="reactive">Reactive</option>'
         '<option value="proactive">Proactive</option></select></label>'
-        '<label>From<select id="w-src">' + ''.join(
+        '<label>Traffic from<select id="w-src">' + ''.join(
             '<option value="h{0}"{1}>h{0}</option>'.format(h, ' selected' if h == 1 else '') for h in range(1, 13)) +
         '</select></label>'
-        '<label>To<select id="w-dst">' + ''.join(
+        '<label>Traffic to<select id="w-dst">' + ''.join(
             '<option value="h{0}"{1}>h{0}</option>'.format(h, ' selected' if h == 8 else '') for h in range(1, 13)) +
         '</select></label>'
         '<label>Packet<select id="w-phase"><option value="first">first packet (with ARP)</option>'
@@ -884,7 +960,7 @@ def walk_section(data, summary):
         '<label class="check"><input type="checkbox" id="w-l12-down"> s1–s2 link down</label>'
         '<label class="check"><input type="checkbox" id="w-l23-down"> s2–s3 link down</label>'
         '<p class="sub small">Or click a link between two switches in the topology.</p></div>'
-        '<div><h3>Policy rules (priority 100)</h3><ul class="walk-rules" id="w-rules"></ul>'
+        '<div><h3>Policy rules (priority 100) <span id="w-rcount"></span></h3><ul class="walk-rules" id="w-rules"></ul>'
         '<div class="walk-add"><select id="w-rtype" aria-label="Rule type"><option value="pair">Block host pair</option>'
         '<option value="link">Block switch link</option></select>'
         '<span id="w-rpair"><select id="w-ra" aria-label="First host"><option value="h1">h1</option><option value="h2">h2</option><option value="h3">h3</option><option value="h4">h4</option><option value="h5" selected>h5</option><option value="h6">h6</option><option value="h7">h7</option><option value="h8">h8</option><option value="h9">h9</option><option value="h10">h10</option><option value="h11">h11</option><option value="h12">h12</option></select> ↔ '
@@ -894,7 +970,9 @@ def walk_section(data, summary):
         '<option value="l23">s2 ↔ s3</option></select></span>'
         '<button class="ghost" id="w-radd" type="button">Add rule</button></div>'
         '<div class="walk-add"><button class="ghost small" id="w-rpreset" type="button">Recorded experiment: block h1 ↔ h8</button>'
-        '<button class="ghost small" id="w-rclear" type="button">Clear all rules (allow)</button></div></div></div>')
+        '<button class="ghost small" id="w-rclear" type="button">Clear all rules (allow)</button></div></div>'
+        '<details class="walk-matrix" open><summary>Block matrix — click a box to block or allow <b>from</b> (row) → <b>to</b> (column); '
+        'click a host name to block or allow a whole row or column</summary><div class="matrix-wrap" id="w-matrix"></div></details></div>')
     side = (
         '<div class="walk-side"><div class="walk-stats">'
         '<div class="walk-stat"><b id="w-pi">0</b><span>Packet-In</span></div>'

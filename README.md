@@ -287,6 +287,9 @@ In the same section you can build what-if scenarios for both controllers:
 - **Policy rules:** block any host pair (one way or both ways, e.g. h5 ↔ h8) or
   all traffic between two switches (s1 ↔ s2, s2 ↔ s3); remove a rule to allow
   the traffic again. "Recorded experiment" restores the h1 ↔ h8 block.
+- **Block matrix:** a 12 × 12 grid of from → to host pairs. Click a box to block
+  or allow that direction, or a host name to block or allow its whole row (all
+  traffic from it) or column (all traffic to it).
 - **Link failures:** take the s1–s2 or s2–s3 link down with the checkboxes or by
   clicking the link in the topology.
 
